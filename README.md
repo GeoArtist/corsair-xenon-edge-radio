@@ -1,14 +1,17 @@
-# Corsair XENEON EDGE — Internet Radio Widget
+# Corsair XENEON EDGE — Internet Radio Widget (v3)
 
-An interactive **Corsair iCUE widget (`.icuewidget`)** for the **Corsair XENEON EDGE** touchscreen display featuring a real-time FFT audio equalizer, station logo switcher, audio output device selector, and optional bidirectional Windows volume mixer synchronization.
+An interactive **Corsair iCUE widget (`.icuewidget`)** for the **Corsair XENEON EDGE** touchscreen display featuring a full-spectrum real-time FFT audio equalizer, seamless station logo switcher, and bidirectional Windows playback device & volume mixer synchronization.
 
 ## Features
 
-- **Station Logo Dropdown** — Tap the active station logo in the top-left corner to switch between stations or turn the radio off.
-- **Live Audio Equalizer (Web Audio FFT)** — Full-width spectrum analyzer with neon-green gradient bars, glow, and peak-hold indicators reacting in real time to the audio stream.
-- **Configurable Streams (`stations.json`)** — Add, edit, or replace radio stations in a single JSON config file. Running `build.ps1` automatically syncs the widget bundle, iCUE settings dropdown, and `manifest.json` URL permissions.
-- **Audio Output Device & Windows Volume Sync** — Defaults to your active Windows playback device. With the optional zero-dependency Windows Core Audio bridge running, you can pick any Windows playback device and keep the volume slider and mute button bidirectionally synced with Windows. Without the bridge, the widget works standalone out of the box.
-- **Touch-Friendly Dark Neon UI** — Large, legible typography designed for desk-distance viewing on the 14.5" XENEON EDGE, smooth hover/press feedback, and an error-only alert banner (hidden during normal operation).
+- **Seamless Station Logo Dropdown** — Tap the active station logo in the top-left corner directly (single icon, no chevron or double border) to switch stations or turn the radio off.
+- **Full-Spectrum Live Audio Equalizer (Web Audio FFT)** — Amplitude-colored spectrum bars transitioning from **light blue → green → yellow → orange → red → purple** as bar height rises, paired with subtle peak-matching glow and peak-hold caps.
+- **Bidirectional Windows Audio Device & Volume Sync** — Powered by the zero-dependency local Windows Core Audio bridge (`companion/audio-bridge.ps1`):
+  - Lists all active Windows playback devices and stays synced with your currently active Windows default device.
+  - Selecting a device in the widget switches your **active Windows default playback device** (`IPolicyConfig`), automatically routing radio audio to it.
+  - Moving the volume slider or mute button adjusts the **real Windows volume** of that device, and changing volume in Windows updates the widget slider immediately.
+- **Configurable Streams (`stations.json`)** — Add, edit, or replace radio stations in a single JSON config file. Running `build.ps1` automatically syncs the widget bundle and `manifest.json` URL permissions.
+- **Clean Touch-Friendly Dark Neon UI** — Large desk-readable typography, refined subtle glow accents, zero unused iCUE sidebar settings, and an error-only alert overlay.
 
 ## Quick Start
 
@@ -18,32 +21,34 @@ An interactive **Corsair iCUE widget (`.icuewidget`)** for the **Corsair XENEON 
 powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-This syncs `stations.json` into the widget and builds:
-`dist/xeneon-edge-radio.icuewidget`
+Outputs `dist/xeneon-edge-radio.icuewidget`.
 
-### 2. Import into Corsair iCUE
+### 2. Start & Enable Windows Audio Bridge (Required for Windows Device & Volume Sync)
 
-1. Open **Corsair iCUE** → **XENEON EDGE** → **Widgets**.
-2. Click **`+` (Import Widget)** and select `dist/xeneon-edge-radio.icuewidget` (or double-click the file).
-3. Approve the requested permissions (`speaker`, `127.0.0.1:47821` for the optional Windows audio bridge, and the radio stream domains).
-4. Add the **Internet Radio** widget to your XENEON EDGE layout.
-
-### 3. Enable Windows Audio Device & Volume Sync (Optional)
-
-Because iCUE widgets run inside a browser sandbox (QtWebEngine), they cannot directly access the Windows Core Audio mixer. To enable bidirectional Windows volume sync and full Windows playback device listing, start the included zero-dependency PowerShell bridge:
+iCUE widgets run inside a sandboxed QtWebEngine browser that cannot directly control Windows Core Audio. Run the one-click startup installer (or start it manually):
 
 ```powershell
+# Install to Windows Startup and start immediately in background:
+powershell -NoProfile -ExecutionPolicy Bypass -File .\companion\install-autostart.ps1
+
+# Or run once manually:
 .\companion\start-audio-bridge.bat
 ```
 
-- Runs silently in the background on `http://127.0.0.1:47821`.
-- Uses only built-in Windows PowerShell + .NET Core Audio COM interop (no Python, Node.js, or external packages required).
-- When active, a neon **`WIN`** badge appears on the device selector and moving either the widget slider or Windows volume keeps both in sync.
-- To start it automatically with Windows, place a shortcut to `companion\start-audio-bridge.bat` in `shell:startup`.
+- Uses only built-in Windows PowerShell + .NET Core Audio COM interop (no Python, Node.js, or external dependencies).
+- Listens locally on `http://127.0.0.1:47821` and `http://localhost:47821`.
+- When running, a **`WIN`** badge appears in the widget's device selector and all Windows playback devices + volumes synchronize bidirectionally.
+
+### 3. Import into Corsair iCUE
+
+1. Open **Corsair iCUE** → **XENEON EDGE** → **Widgets**.
+2. Click **`+` (Import Widget)** and select `dist/xeneon-edge-radio.icuewidget` (or double-click it).
+3. Approve the permissions (`speaker`, `127.0.0.1:47821` / `localhost:47821`, and your radio stream domains).
+4. Add **Internet Radio** to your XENEON EDGE layout.
 
 ## Customizing Stations (`stations.json`)
 
-Edit `stations.json` at the repository root to add or change stations:
+Edit `stations.json` at the repository root:
 
 ```json
 {
@@ -62,25 +67,26 @@ Edit `stations.json` at the repository root to add or change stations:
 }
 ```
 
-- **Stream format:** Prefer **HTTPS MP3 (`audio/mpeg`)** streams for universal QtWebEngine/Chromium codec support and **CORS-enabled** endpoints for real-time FFT equalizer data (non-CORS streams still play safely via an automatic fallback).
-- **Logos:** Drop custom SVG or PNG logos (recommended `180x56` aspect ratio) into `widget/resources/` and reference them in `stations.json`.
-- After editing `stations.json`, re-run `.\build.ps1` and re-import `dist/xeneon-edge-radio.icuewidget` into iCUE — stream domains in `manifest.json` and dropdown options in `index.html` are updated automatically.
+- Prefer **HTTPS MP3 (`audio/mpeg`)** streams for universal QtWebEngine codec support and **CORS-enabled** streams for real-time FFT visualization.
+- Drop custom SVG/PNG logos (`180x56` aspect ratio recommended) into `widget/resources/` and reference them in `stations.json`.
+- Re-run `.\build.ps1` and re-import `dist/xeneon-edge-radio.icuewidget` — allowed stream domains in `manifest.json` update automatically.
 
 ## Project Structure
 
 ```text
-├── stations.json                # Single source of truth for stations & stream URLs
-├── build.ps1                    # Syncs stations.json & packs dist/xeneon-edge-radio.icuewidget
-├── widget/                      # iCUE widget source
-│   ├── manifest.json            # Widget metadata & permissions (auto-synced domains)
-│   ├── index.html               # Strict-XML header + widget markup
-│   ├── styles/style.css         # Dark neon-green theme & responsive layout
+├── stations.json                   # Single source of truth for stations & stream URLs
+├── build.ps1                       # Syncs stations.json & packs dist/xeneon-edge-radio.icuewidget
+├── widget/                         # iCUE widget source (v3.0.0)
+│   ├── manifest.json               # Widget metadata & auto-synced permissions
+│   ├── index.html                  # Strict-XML header + widget markup
+│   ├── styles/style.css            # Dark neon-green theme with refined subtle glow
 │   ├── scripts/
-│   │   ├── stations-config.js   # Auto-generated from stations.json by build.ps1
-│   │   └── app.js               # Stream player, FFT equalizer & audio bridge client
-│   └── resources/               # Widget icon & station logo SVGs
-├── companion/                   # Optional Windows Core Audio bridge (127.0.0.1:47821)
+│   │   ├── stations-config.js      # Auto-generated from stations.json by build.ps1
+│   │   └── app.js                  # Stream player, full-spectrum FFT EQ & bridge client
+│   └── resources/                  # Widget icon & station logo SVGs
+├── companion/                      # Zero-dependency Windows Core Audio bridge (port 47821)
 │   ├── audio-bridge.ps1
-│   └── start-audio-bridge.bat
+│   ├── start-audio-bridge.bat
+│   └── install-autostart.ps1
 └── README.md
 ```

@@ -5,26 +5,25 @@
   --bg-base: #0c1118;
   --surface: #121923;
   --surface-elevated: #17212e;
-  --surface-hover: #1c2938;
+  --surface-hover: #1c2836;
 
   --neon: #2dff8a;
   --neon-bright: #8cffc0;
-  --neon-deep: #0bb85d;
-  --neon-border: color-mix(in oklab, var(--neon) 32%, transparent);
-  --neon-border-strong: color-mix(in oklab, var(--neon) 72%, transparent);
-  --neon-glow: color-mix(in oklab, var(--neon) 34%, transparent);
-  --neon-soft: color-mix(in oklab, var(--neon) 14%, transparent);
+  --neon-border: color-mix(in oklab, var(--neon) 22%, transparent);
+  --neon-border-strong: color-mix(in oklab, var(--neon) 52%, transparent);
+  --neon-glow: color-mix(in oklab, var(--neon) 14%, transparent);
+  --neon-soft: color-mix(in oklab, var(--neon) 10%, transparent);
 
-  --border-subtle: rgba(255, 255, 255, 0.14);
+  --border-subtle: rgba(255, 255, 255, 0.13);
   --text-primary: #f2fff7;
-  --text-secondary: #a8bfae;
+  --text-secondary: #a4b8aa;
 
   --danger: #ff4d5e;
-  --danger-bg: rgba(255, 77, 94, 0.16);
-  --danger-border: rgba(255, 77, 94, 0.55);
+  --danger-bg: rgba(255, 77, 94, 0.14);
+  --danger-border: rgba(255, 77, 94, 0.5);
 
-  --radius-lg: 16px;
-  --radius-md: 12px;
+  --radius-lg: 14px;
+  --radius-md: 11px;
   --vol-pct: 70%;
 }
 
@@ -43,8 +42,7 @@ body {
   overflow: hidden;
   font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
   background:
-    radial-gradient(110% 90% at 15% 0%, color-mix(in oklab, var(--neon) 10%, transparent), transparent 55%),
-    radial-gradient(90% 80% at 90% 100%, color-mix(in oklab, var(--neon) 8%, transparent), transparent 60%),
+    radial-gradient(100% 80% at 15% 0%, color-mix(in oklab, var(--neon) 4%, transparent), transparent 55%),
     linear-gradient(160deg, var(--bg-base), var(--bg-deep));
   color: var(--text-primary);
 }
@@ -53,7 +51,7 @@ body {
   display: none !important;
 }
 
-/* Focus ring (WCAG 1.4.11 compliant, never outline: none) */
+/* Focus ring (WCAG 1.4.11 compliant) */
 :where(button, input):focus-visible {
   outline: 2px solid var(--neon);
   outline-offset: 3px;
@@ -67,8 +65,8 @@ body {
   flex-direction: column;
   gap: clamp(10px, 2.5vmin, 18px);
   border: 1px solid var(--neon-border);
-  border-radius: 18px;
-  box-shadow: inset 0 0 28px color-mix(in oklab, var(--neon) 7%, transparent);
+  border-radius: 16px;
+  box-shadow: inset 0 0 14px color-mix(in oklab, var(--neon) 3%, transparent);
 }
 
 /* ================= TOP BAR ================= */
@@ -90,28 +88,26 @@ body {
   min-width: 0;
 }
 
-/* Station Logo Trigger */
+/* Single Seamless Station Logo Dropdown Trigger (no chevron, no double border) */
 .logo-trigger {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  padding: 6px 14px 6px 6px;
-  border-radius: var(--radius-lg);
-  border: 1.5px solid var(--neon-border);
-  background: var(--surface);
-  color: var(--text-primary);
+  justify-content: center;
+  padding: 0;
+  border-radius: 13px;
+  border: none;
+  background: transparent;
   cursor: pointer;
+  overflow: hidden;
   transition:
-    border-color 160ms ease-out,
-    background-color 160ms ease-out,
     box-shadow 180ms ease-out,
+    filter 160ms ease-out,
     scale 120ms ease-out;
 }
 
 .logo-trigger:hover {
-  background: var(--surface-hover);
-  border-color: var(--neon-border-strong);
-  box-shadow: 0 0 18px var(--neon-glow);
+  filter: brightness(1.08);
+  box-shadow: 0 0 9px var(--neon-glow);
 }
 
 .logo-trigger:active {
@@ -119,15 +115,14 @@ body {
 }
 
 .logo-trigger[aria-expanded="true"] {
-  border-color: var(--neon);
-  box-shadow: 0 0 22px var(--neon-glow);
+  box-shadow: 0 0 11px color-mix(in oklab, var(--neon) 24%, transparent);
 }
 
 .station-logo {
-  height: clamp(44px, 12vmin, 62px);
+  height: clamp(50px, 13.5vmin, 66px);
   width: auto;
   display: block;
-  border-radius: 10px;
+  border-radius: 12px;
 }
 
 /* Audio Device Selector */
@@ -156,7 +151,7 @@ body {
 .device-trigger:hover {
   background: var(--surface-hover);
   border-color: var(--neon-border-strong);
-  box-shadow: 0 0 16px color-mix(in oklab, var(--neon) 24%, transparent);
+  box-shadow: 0 0 8px var(--neon-glow);
 }
 
 .device-trigger:active {
@@ -164,8 +159,8 @@ body {
 }
 
 .device-trigger[aria-expanded="true"] {
-  border-color: var(--neon);
-  box-shadow: 0 0 20px var(--neon-glow);
+  border-color: var(--neon-border-strong);
+  box-shadow: 0 0 10px var(--neon-glow);
 }
 
 .device-icon {
@@ -230,9 +225,9 @@ body {
 
 .power-btn:hover {
   background: var(--surface-hover);
-  border-color: var(--neon);
+  border-color: var(--neon-border-strong);
   color: var(--neon-bright);
-  box-shadow: 0 0 22px var(--neon-glow);
+  box-shadow: 0 0 10px var(--neon-glow);
 }
 
 .power-btn:active {
@@ -241,16 +236,16 @@ body {
 
 .power-btn.is-on {
   background: var(--neon-soft);
-  border-color: var(--neon);
+  border-color: var(--neon-border-strong);
   color: var(--neon-bright);
-  box-shadow: 0 0 22px var(--neon-glow), inset 0 0 12px color-mix(in oklab, var(--neon) 18%, transparent);
+  box-shadow: 0 0 10px var(--neon-glow);
 }
 
 .power-btn.is-on:hover {
   background: var(--danger-bg);
   border-color: var(--danger);
   color: #ffd0d5;
-  box-shadow: 0 0 22px rgba(255, 77, 94, 0.42);
+  box-shadow: 0 0 10px rgba(255, 77, 94, 0.22);
 }
 
 /* ================= TOP-LAYER POPOVER MENUS ================= */
@@ -261,9 +256,9 @@ body {
   border: 1.5px solid var(--neon-border-strong);
   background: #0e151e;
   color: var(--text-primary);
-  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.78), 0 0 24px color-mix(in oklab, var(--neon) 22%, transparent);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.72), 0 0 10px var(--neon-glow);
   min-width: 260px;
-  max-width: min(520px, calc(100vw - 24px));
+  max-width: min(540px, calc(100vw - 24px));
   max-height: calc(100vh - 32px);
   overflow-y: auto;
   inset: auto;
@@ -283,7 +278,6 @@ body {
   }
 }
 
-/* Fallback hide when popover API is missing */
 @supports not selector(:popover-open) {
   .menu-popover:not(.is-open) {
     display: none;
@@ -295,7 +289,6 @@ body {
   }
 }
 
-/* Entry / Exit animations respecting prefers-reduced-motion */
 @media (prefers-reduced-motion: no-preference) {
   .menu-popover {
     opacity: 0;
@@ -354,7 +347,7 @@ body {
 .menu-item:hover {
   background: var(--surface-hover);
   border-color: var(--neon-border);
-  box-shadow: 0 0 12px color-mix(in oklab, var(--neon) 18%, transparent);
+  box-shadow: 0 0 6px var(--neon-glow);
 }
 
 .menu-item:active {
@@ -363,7 +356,7 @@ body {
 
 .menu-item.active {
   background: var(--neon-soft);
-  border-color: var(--neon);
+  border-color: var(--neon-border-strong);
   color: var(--neon-bright);
 }
 
@@ -403,6 +396,16 @@ body {
   margin: 4px 2px;
 }
 
+.menu-hint {
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px dashed var(--border-subtle);
+  color: var(--text-secondary);
+  font-size: clamp(14px, 3.2vmin, 17px);
+  line-height: 1.35;
+}
+
 /* ================= HERO EQUALIZER STAGE ================= */
 .eq-stage {
   position: relative;
@@ -411,12 +414,8 @@ body {
   width: 100%;
   border-radius: var(--radius-lg);
   border: 1.5px solid var(--neon-border);
-  background:
-    radial-gradient(80% 100% at 50% 100%, color-mix(in oklab, var(--neon) 12%, transparent), transparent 72%),
-    linear-gradient(180deg, #0a1017 0%, #070b10 100%);
-  box-shadow:
-    inset 0 0 32px rgba(0, 0, 0, 0.65),
-    0 0 18px color-mix(in oklab, var(--neon) 10%, transparent);
+  background: linear-gradient(180deg, #0a1017 0%, #070b10 100%);
+  box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.6);
   overflow: hidden;
 }
 
@@ -426,7 +425,7 @@ body {
   height: 100%;
 }
 
-/* Error-Only Overlay (hidden when there is no error) */
+/* Error-Only Overlay (hidden unless an error occurs) */
 .error-banner {
   position: absolute;
   left: 14px;
@@ -442,7 +441,7 @@ body {
   color: #ffc2c8;
   font-size: clamp(15px, 3.6vmin, 20px);
   font-weight: 600;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
 }
 
 .error-icon {
@@ -473,7 +472,7 @@ body {
 .volume-bar:hover,
 .volume-bar:focus-within {
   border-color: var(--neon-border-strong);
-  box-shadow: 0 0 16px color-mix(in oklab, var(--neon) 16%, transparent);
+  box-shadow: 0 0 8px var(--neon-glow);
 }
 
 .mute-btn {
@@ -498,7 +497,7 @@ body {
 .mute-btn:hover {
   background: var(--neon-soft);
   border-color: var(--neon-border);
-  box-shadow: 0 0 14px var(--neon-glow);
+  box-shadow: 0 0 7px var(--neon-glow);
 }
 
 .mute-btn:active {
@@ -535,7 +534,7 @@ body {
 }
 
 #volumeSlider:hover {
-  box-shadow: 0 0 14px color-mix(in oklab, var(--neon) 32%, transparent);
+  box-shadow: 0 0 7px var(--neon-glow);
 }
 
 #volumeSlider::-webkit-slider-thumb {
@@ -546,14 +545,14 @@ body {
   border-radius: 50%;
   background: var(--neon-bright);
   border: 3px solid #09130e;
-  box-shadow: 0 0 14px var(--neon), 0 2px 8px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 0 7px color-mix(in oklab, var(--neon) 45%, transparent), 0 2px 6px rgba(0, 0, 0, 0.55);
   cursor: pointer;
   transition: scale 130ms ease-out, box-shadow 150ms ease-out;
 }
 
 #volumeSlider::-webkit-slider-thumb:hover {
-  scale: 1.14;
-  box-shadow: 0 0 22px var(--neon);
+  scale: 1.12;
+  box-shadow: 0 0 11px color-mix(in oklab, var(--neon) 55%, transparent);
 }
 
 #volumeSlider::-webkit-slider-thumb:active {

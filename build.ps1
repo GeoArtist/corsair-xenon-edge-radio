@@ -40,18 +40,7 @@ $stationsJson = ConvertTo-Json -InputObject @($config.stations) -Depth 6
 $jsContent = "// Auto-generated from stations.json by build.ps1. Edit stations.json instead.`nwindow.RADIO_STATIONS = $stationsJson;`n"
 [System.IO.File]::WriteAllText($generatedConfigFile, $jsContent, $utf8NoBom)
 
-# 3. Sync iCUE combobox values in widget/index.html
-$stationLabels = @('Off') + @($config.stations | ForEach-Object { $_.name.Replace("'", "") })
-$valuesExpr = "[" + (($stationLabels | ForEach-Object { "'$_'" }) -join ', ') + "]"
-$html = [System.IO.File]::ReadAllText($indexFile, $utf8NoBom)
-$updatedHtml = [regex]::Replace(
-    $html,
-    '(<meta\s+name="x-icue-property"\s+content="icueStation"[^>]*\bdata-values=")[^"]*(")',
-    ('${1}' + $valuesExpr + '${2}')
-)
-[System.IO.File]::WriteAllText($indexFile, $updatedHtml, $utf8NoBom)
-
-# 4. Sync URL domain permissions in widget/manifest.json
+# 3. Sync URL domain permissions in widget/manifest.json
 $domains = New-Object System.Collections.Generic.List[string]
 foreach ($st in $config.stations) {
     foreach ($streamUrl in $st.streams) {
@@ -66,7 +55,8 @@ foreach ($st in $config.stations) {
 $manifest = Get-Content -Raw -Encoding UTF8 $manifestFile | ConvertFrom-Json
 $newPerms = @(
     [PSCustomObject]@{ type = 'speaker' },
-    [PSCustomObject]@{ type = 'url'; domain = '127.0.0.1'; port = 47821 }
+    [PSCustomObject]@{ type = 'url'; domain = '127.0.0.1'; port = 47821 },
+    [PSCustomObject]@{ type = 'url'; domain = 'localhost'; port = 47821 }
 )
 foreach ($d in $domains) {
     $newPerms += [PSCustomObject]@{ type = 'url'; domain = $d }
@@ -75,17 +65,18 @@ $manifest | Add-Member -Force -MemberType NoteProperty -Name 'permissions' -Valu
 $manifestJson = ($manifest | ConvertTo-Json -Depth 6) + "`n"
 [System.IO.File]::WriteAllText($manifestFile, $manifestJson, $utf8NoBom)
 
-# 5. Validate strict XML <head> in index.html
-if (-not $updatedHtml.StartsWith('<!DOCTYPE html>')) {
+# 4. Validate strict XML <head> in index.html
+$html = [System.IO.File]::ReadAllText($indexFile, $utf8NoBom)
+if (-not $html.StartsWith('<!DOCTYPE html>')) {
     throw "widget/index.html must start with uppercase <!DOCTYPE html> for iCUE import."
 }
-$headMatch = [regex]::Match($updatedHtml, '<head>[\s\S]*?</head>')
+$headMatch = [regex]::Match($html, '<head>[\s\S]*?</head>')
 if (-not $headMatch.Success) {
     throw "Could not find <head>...</head> in widget/index.html."
 }
 [void][xml]$headMatch.Value
 
-# 6. Package widget/* into dist/xeneon-edge-radio.icuewidget (POSIX forward slashes at ZIP root)
+# 5. Package widget/* into dist/xeneon-edge-radio.icuewidget (POSIX forward slashes at ZIP root)
 if (-not (Test-Path $distDir)) {
     New-Item -ItemType Directory -Path $distDir | Out-Null
 }
@@ -114,7 +105,7 @@ finally {
 }
 
 Write-Host "Synced $($config.stations.Count) station(s) and $($domains.Count) stream domain(s) from stations.json."
-Write-Host "Built package: $outFile"
+Write-Host "Built package (v$($manifest.version)): $outFile"
 
 $verify = [System.IO.Compression.ZipFile]::OpenRead($outFile)
 try {

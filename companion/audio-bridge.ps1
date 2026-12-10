@@ -10,7 +10,7 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 
-namespace XeneonAudioBridge
+namespace XeneonAudioBridgeV3
 {
     public class OutputEndpointInfo
     {
@@ -41,6 +41,25 @@ namespace XeneonAudioBridge
 
     [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")]
     internal class EndpointEnumeratorCom { }
+
+    [ComImport, Guid("870AF99C-171D-4F9E-AF0D-E63DF40C2BC9")]
+    internal class PolicyConfigCom { }
+
+    [Guid("F8679F50-850A-41CF-9C72-430F290290C8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    internal interface IPolicyConfigWin
+    {
+        int Stub1();
+        int Stub2();
+        int Stub3();
+        int Stub4();
+        int Stub5();
+        int Stub6();
+        int Stub7();
+        int Stub8();
+        int Stub9();
+        int Stub10();
+        int SetDefaultEndpoint([MarshalAs(UnmanagedType.LPWStr)] string deviceId, int role);
+    }
 
     [Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     internal interface IEndpointEnum
@@ -199,6 +218,36 @@ namespace XeneonAudioBridge
             return results;
         }
 
+        public static OutputEndpointInfo SetDefaultOutput(string deviceId)
+        {
+            if (string.IsNullOrEmpty(deviceId))
+            {
+                throw new ArgumentException("deviceId is required");
+            }
+            var policy = (IPolicyConfigWin)(new PolicyConfigCom());
+            try
+            {
+                // Set for eConsole (0), eMultimedia (1), and eCommunications (2)
+                Marshal.ThrowExceptionForHR(policy.SetDefaultEndpoint(deviceId, 0));
+                Marshal.ThrowExceptionForHR(policy.SetDefaultEndpoint(deviceId, 1));
+                Marshal.ThrowExceptionForHR(policy.SetDefaultEndpoint(deviceId, 2));
+            }
+            finally
+            {
+                Marshal.ReleaseComObject(policy);
+            }
+
+            var outputs = GetOutputs();
+            foreach (var o in outputs)
+            {
+                if (string.Equals(o.id, deviceId, StringComparison.OrdinalIgnoreCase))
+                {
+                    return o;
+                }
+            }
+            return outputs.Count > 0 ? outputs[0] : null;
+        }
+
         public static OutputEndpointInfo SetOutputVolume(string deviceId, int? volumePercent, bool? muted)
         {
             var enumerator = (IEndpointEnum)(new EndpointEnumeratorCom());
@@ -259,92 +308,142 @@ namespace XeneonAudioBridge
 Add-Type -TypeDefinition $csSource -Language CSharp
 
 if ($SelfTest) {
-    $devs = [XeneonAudioBridge.AudioApi]::GetOutputs()
+    $devs = [XeneonAudioBridgeV3.AudioApi]::GetOutputs()
+    $def = $devs | Where-Object { $_.isDefault } | Select-Object -First 1
+    if ($def) {
+        # Safe no-op verification: re-apply current default endpoint to confirm IPolicyConfig works
+        $null = [XeneonAudioBridgeV3.AudioApi]::SetDefaultOutput($def.id)
+    }
     $devs | ConvertTo-Json -Depth 4
     exit 0
 }
 
-$prefix = "http://127.0.0.1:$Port/"
-$listener = New-Object System.Net.HttpListener
-$listener.Prefixes.Add($prefix)
+$listener = New-Object System.Net.Sockets.TcpListener([System.Net.IPAddress]::Loopback, $Port)
 $listener.Start()
 
-Write-Host "[Xeneon Audio Bridge] Listening on $prefix (Ctrl+C to stop)"
+Write-Host "[Xeneon Audio Bridge] Listening on http://127.0.0.1:$Port/ (Ctrl+C to stop)"
 
-function Send-JsonResponse {
+function Write-HttpJson {
     param(
-        [System.Net.HttpListenerResponse]$Response,
+        [System.Net.Sockets.NetworkStream]$Stream,
         [int]$StatusCode,
+        [string]$StatusText,
         [object]$Payload
     )
-    $Response.StatusCode = $StatusCode
-    $Response.Headers["Access-Control-Allow-Origin"] = "*"
-    $Response.Headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
-    $Response.Headers["Access-Control-Allow-Headers"] = "Content-Type"
-    $Response.ContentType = "application/json; charset=utf-8"
+    $bodyBytes = if ($null -ne $Payload) {
+        $json = $Payload | ConvertTo-Json -Depth 5 -Compress
+        [System.Text.Encoding]::UTF8.GetBytes($json)
+    } else {
+        [byte[]]@()
+    }
 
-    $json = $Payload | ConvertTo-Json -Depth 5 -Compress
-    $bytes = [System.Text.Encoding]::UTF8.GetBytes($json)
-    $Response.ContentLength64 = $bytes.Length
-    $Response.OutputStream.Write($bytes, 0, $bytes.Length)
-    $Response.OutputStream.Close()
+    $headers = @(
+        "HTTP/1.1 $StatusCode $StatusText",
+        "Access-Control-Allow-Origin: *",
+        "Access-Control-Allow-Methods: GET, POST, OPTIONS",
+        "Access-Control-Allow-Headers: Content-Type",
+        "Cache-Control: no-store",
+        "Content-Type: application/json; charset=utf-8",
+        "Content-Length: $($bodyBytes.Length)",
+        "Connection: close",
+        "",
+        ""
+    ) -join "`r`n"
+
+    $headerBytes = [System.Text.Encoding]::ASCII.GetBytes($headers)
+    $Stream.Write($headerBytes, 0, $headerBytes.Length)
+    if ($bodyBytes.Length -gt 0) {
+        $Stream.Write($bodyBytes, 0, $bodyBytes.Length)
+    }
+    $Stream.Flush()
 }
 
 try {
-    while ($listener.IsListening) {
-        $ctx = $listener.GetContext()
-        $req = $ctx.Request
-        $res = $ctx.Response
-
+    while ($true) {
+        $client = $listener.AcceptTcpClient()
         try {
-            if ($req.HttpMethod -eq "OPTIONS") {
-                $res.StatusCode = 204
-                $res.Headers["Access-Control-Allow-Origin"] = "*"
-                $res.Headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
-                $res.Headers["Access-Control-Allow-Headers"] = "Content-Type"
-                $res.OutputStream.Close()
+            $client.ReceiveTimeout = 3000
+            $client.SendTimeout = 3000
+            $stream = $client.GetStream()
+            $reader = New-Object System.IO.StreamReader($stream, [System.Text.Encoding]::UTF8, $false, 4096, $true)
+
+            $requestLine = $reader.ReadLine()
+            if ([string]::IsNullOrWhiteSpace($requestLine)) { continue }
+            $parts = $requestLine.Split(' ')
+            $method = $parts[0].ToUpperInvariant()
+            $rawUrl = if ($parts.Length -ge 2) { $parts[1] } else { "/" }
+            $path = $rawUrl.Split('?')[0].TrimEnd('/')
+
+            $contentLength = 0
+            while ($true) {
+                $line = $reader.ReadLine()
+                if ([string]::IsNullOrEmpty($line)) { break }
+                if ($line -match '^Content-Length:\s*(\d+)') {
+                    $contentLength = [int]$Matches[1]
+                }
+            }
+
+            $bodyText = ""
+            if ($contentLength -gt 0) {
+                $buf = New-Object char[] $contentLength
+                $readTotal = 0
+                while ($readTotal -lt $contentLength) {
+                    $n = $reader.Read($buf, $readTotal, $contentLength - $readTotal)
+                    if ($n -le 0) { break }
+                    $readTotal += $n
+                }
+                $bodyText = New-Object string($buf, 0, $readTotal)
+            }
+
+            if ($method -eq "OPTIONS") {
+                Write-HttpJson -Stream $stream -StatusCode 204 -StatusText "No Content" -Payload $null
                 continue
             }
 
-            $path = $req.Url.AbsolutePath.TrimEnd('/')
-
-            if ($req.HttpMethod -eq "GET" -and ($path -eq "/health" -or $path -eq "")) {
-                Send-JsonResponse -Response $res -StatusCode 200 -Payload @{ ok = $true; service = "xeneon-audio-bridge" }
+            if ($method -eq "GET" -and ($path -eq "/health" -or $path -eq "")) {
+                Write-HttpJson -Stream $stream -StatusCode 200 -StatusText "OK" -Payload @{ ok = $true; service = "xeneon-audio-bridge"; version = "3.0.0" }
                 continue
             }
 
-            if ($req.HttpMethod -eq "GET" -and $path -eq "/devices") {
-                $devices = @([XeneonAudioBridge.AudioApi]::GetOutputs())
-                Send-JsonResponse -Response $res -StatusCode 200 -Payload @{ ok = $true; devices = $devices }
+            if ($method -eq "GET" -and $path -eq "/devices") {
+                $devices = @([XeneonAudioBridgeV3.AudioApi]::GetOutputs())
+                Write-HttpJson -Stream $stream -StatusCode 200 -StatusText "OK" -Payload @{ ok = $true; devices = $devices }
                 continue
             }
 
-            if ($req.HttpMethod -eq "POST" -and $path -eq "/volume") {
-                $reader = New-Object System.IO.StreamReader($req.InputStream, [System.Text.Encoding]::UTF8)
-                $bodyText = $reader.ReadToEnd()
-                $reader.Close()
+            if ($method -eq "POST" -and $path -eq "/default-device") {
                 $body = $bodyText | ConvertFrom-Json
+                $devId = [string]$body.deviceId
+                $updated = [XeneonAudioBridgeV3.AudioApi]::SetDefaultOutput($devId)
+                $devices = @([XeneonAudioBridgeV3.AudioApi]::GetOutputs())
+                Write-HttpJson -Stream $stream -StatusCode 200 -StatusText "OK" -Payload @{ ok = $true; device = $updated; devices = $devices }
+                continue
+            }
 
+            if ($method -eq "POST" -and $path -eq "/volume") {
+                $body = $bodyText | ConvertFrom-Json
                 $devId = if ($null -ne $body.deviceId) { [string]$body.deviceId } else { "default" }
                 [Nullable[int]]$volVal = if ($null -ne $body.volume) { [int]$body.volume } else { $null }
                 [Nullable[bool]]$muteVal = if ($null -ne $body.muted) { [bool]$body.muted } else { $null }
 
-                $updated = [XeneonAudioBridge.AudioApi]::SetOutputVolume($devId, $volVal, $muteVal)
-                Send-JsonResponse -Response $res -StatusCode 200 -Payload @{ ok = $true; device = $updated }
+                $updated = [XeneonAudioBridgeV3.AudioApi]::SetOutputVolume($devId, $volVal, $muteVal)
+                Write-HttpJson -Stream $stream -StatusCode 200 -StatusText "OK" -Payload @{ ok = $true; device = $updated }
                 continue
             }
 
-            Send-JsonResponse -Response $res -StatusCode 404 -Payload @{ ok = $false; error = "Not found" }
+            Write-HttpJson -Stream $stream -StatusCode 404 -StatusText "Not Found" -Payload @{ ok = $false; error = "Not found" }
         }
         catch {
             try {
-                Send-JsonResponse -Response $res -StatusCode 500 -Payload @{ ok = $false; error = $_.Exception.Message }
+                Write-HttpJson -Stream $stream -StatusCode 500 -StatusText "Internal Server Error" -Payload @{ ok = $false; error = $_.Exception.Message }
             }
             catch {}
+        }
+        finally {
+            try { $client.Close() } catch {}
         }
     }
 }
 finally {
     $listener.Stop()
-    $listener.Close()
 }

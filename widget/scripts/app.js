@@ -1,8 +1,11 @@
 (function () {
   "use strict";
 
-  const BRIDGE_URL = "http://127.0.0.1:47821";
-  const STORAGE_KEY = "xeneon_radio_v2_state";
+  const BRIDGE_ENDPOINTS = [
+    "http://127.0.0.1:47821",
+    "http://localhost:47821"
+  ];
+  const STORAGE_KEY = "xeneon_radio_v3_state";
 
   const OFF_STATION = {
     id: "off",
@@ -11,6 +14,16 @@
     logo: "resources/logo-off.svg",
     streams: []
   };
+
+  // Spectrum color stops (low -> high): light blue -> green -> yellow -> orange -> red -> purple
+  const EQ_STOPS = [
+    { pos: 0.00, r: 56,  g: 189, b: 248 }, // #38bdf8 Light Blue
+    { pos: 0.22, r: 34,  g: 255, b: 136 }, // #22ff88 Green
+    { pos: 0.44, r: 250, g: 204, b: 21  }, // #facc15 Yellow
+    { pos: 0.64, r: 251, g: 146, b: 60  }, // #fb923c Orange
+    { pos: 0.82, r: 239, g: 68,  b: 68  }, // #ef4444 Red
+    { pos: 1.00, r: 168, g: 85,  b: 247 }  // #a855f7 Purple
+  ];
 
   function buildStationList() {
     const configured = Array.isArray(window.RADIO_STATIONS) ? window.RADIO_STATIONS : [];
@@ -62,7 +75,7 @@
   const volumeSlider = document.getElementById("volumeSlider");
   const volumeValue = document.getElementById("volumeValue");
 
-  // State
+  // Playback state
   let activeStationId = "off";
   let lastPlayedStationId = STATIONS.length > 1 ? STATIONS[1].id : "off";
   let currentStreamIndex = 0;
@@ -72,18 +85,16 @@
   let isPlayingAudio = false;
   let corsEnabledForCurrent = true;
 
+  // Volume & Windows Bridge state
   let volumePercent = 70;
   let isMuted = false;
-
-  // Audio device & Windows Bridge state
+  let activeBridgeUrl = null;
   let bridgeAvailable = false;
   let winDevices = [];
-  let webDevices = [];
-  let selectedDeviceId = "default";
-  let selectedDeviceName = "Default (Windows)";
-  let activeWebSinkId = "";
+  let activeWinDeviceId = null;
   let isDraggingSlider = false;
   let lastLocalVolumeWriteAt = 0;
+  let lastLocalDeviceSwitchAt = 0;
   let bridgeVolumeTimer = null;
 
   // Web Audio Equalizer state
@@ -110,12 +121,6 @@
       if (typeof saved.lastPlayedStationId === "string" && findStationById(saved.lastPlayedStationId).id !== "off") {
         lastPlayedStationId = saved.lastPlayedStationId;
       }
-      if (typeof saved.selectedDeviceId === "string") {
-        selectedDeviceId = saved.selectedDeviceId;
-      }
-      if (typeof saved.selectedDeviceName === "string") {
-        selectedDeviceName = saved.selectedDeviceName;
-      }
     } catch (_) {}
   }
 
@@ -125,9 +130,7 @@
         STORAGE_KEY,
         JSON.stringify({
           volumePercent: volumePercent,
-          lastPlayedStationId: lastPlayedStationId,
-          selectedDeviceId: selectedDeviceId,
-          selectedDeviceName: selectedDeviceName
+          lastPlayedStationId: lastPlayedStationId
         })
       );
     } catch (_) {}
@@ -141,8 +144,22 @@
     return STATIONS.find(function (s) { return s.id === id; }) || OFF_STATION;
   }
 
-  function findStationByName(name) {
-    return STATIONS.find(function (s) { return s.name === name; }) || null;
+  function sampleSpectrumRgb(level) {
+    const t = clamp(level, 0, 1);
+    for (let i = 0; i < EQ_STOPS.length - 1; i++) {
+      const a = EQ_STOPS[i];
+      const b = EQ_STOPS[i + 1];
+      if (t >= a.pos && t <= b.pos) {
+        const f = (t - a.pos) / (b.pos - a.pos || 1);
+        return {
+          r: Math.round(a.r + (b.r - a.r) * f),
+          g: Math.round(a.g + (b.g - a.g) * f),
+          b: Math.round(a.b + (b.b - a.b) * f)
+        };
+      }
+    }
+    const last = EQ_STOPS[EQ_STOPS.length - 1];
+    return { r: last.r, g: last.g, b: last.b };
   }
 
   // ================= ERROR DISPLAY (ERROR-ONLY) =================
@@ -207,7 +224,6 @@
       });
     }
 
-    // Keyboard navigation fallback when native focusgroup is unavailable
     if (!("focusGroup" in HTMLElement.prototype)) {
       const list = menu.querySelector("[focusgroup]");
       if (list) {
@@ -312,7 +328,7 @@
     }
   }
 
-  // ================= VOLUME & WINDOWS AUDIO BRIDGE =================
+  // ================= WINDOWS AUDIO BRIDGE & VOLUME SYNC =================
   function applyVolumeUI() {
     const shown = isMuted ? 0 : volumePercent;
     volumeSlider.value = String(volumePercent);
@@ -324,7 +340,7 @@
     volIconOff.classList.toggle("hidden", !mutedVisual);
     muteBtn.classList.toggle("is-muted", mutedVisual);
 
-    // When synced with Windows Core Audio, let Windows scale the device volume (avoid double-attenuation)
+    // When synced with Windows Core Audio, let Windows control output gain & mute (no double attenuation)
     [audioCors, audioFallback].forEach(function (el) {
       if (bridgeAvailable) {
         el.volume = 1.0;
@@ -336,22 +352,54 @@
     });
   }
 
+  async function bridgeFetch(path, options) {
+    const candidates = activeBridgeUrl
+      ? [activeBridgeUrl].concat(BRIDGE_ENDPOINTS.filter(function (u) { return u !== activeBridgeUrl; }))
+      : BRIDGE_ENDPOINTS;
+
+    let lastErr = null;
+    for (let i = 0; i < candidates.length; i++) {
+      const base = candidates[i];
+      try {
+        const resp = await fetch(base + path, options || { cache: "no-store" });
+        if (!resp.ok) throw new Error("HTTP " + resp.status);
+        const data = await resp.json();
+        activeBridgeUrl = base;
+        return data;
+      } catch (err) {
+        lastErr = err;
+      }
+    }
+    throw lastErr || new Error("Bridge unreachable");
+  }
+
+  function setBridgeStatus(online) {
+    if (bridgeAvailable === online) return;
+    bridgeAvailable = online;
+    winSyncBadge.classList.toggle("hidden", !online);
+    if (!online) {
+      deviceLabel.textContent = "Windows Audio (Bridge Off)";
+      activeWinDeviceId = null;
+    }
+    applyVolumeUI();
+    renderDeviceUI();
+  }
+
   function pushVolumeToBridge(immediate) {
     if (!bridgeAvailable) return;
     lastLocalVolumeWriteAt = Date.now();
 
     const send = function () {
       const payload = {
-        deviceId: selectedDeviceId || "default",
+        deviceId: activeWinDeviceId || "default",
         volume: volumePercent,
         muted: isMuted
       };
-      fetch(BRIDGE_URL + "/volume", {
+      bridgeFetch("/volume", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload)
       }).catch(function () {
-        // Bridge stopped — gracefully fall back to internal audio volume
         setBridgeStatus(false);
       });
     };
@@ -369,116 +417,69 @@
     bridgeVolumeTimer = setTimeout(function () {
       bridgeVolumeTimer = null;
       send();
-    }, 55);
+    }, 50);
   }
 
-  function setBridgeStatus(online) {
-    if (bridgeAvailable === online) return;
-    bridgeAvailable = online;
-    winSyncBadge.classList.toggle("hidden", !online);
+  async function switchWindowsDefaultDevice(device) {
+    if (!bridgeAvailable || !device || !device.id) return;
+    lastLocalDeviceSwitchAt = Date.now();
+    activeWinDeviceId = device.id;
+    deviceLabel.textContent = device.name;
+    if (typeof device.volume === "number") {
+      volumePercent = clamp(Math.round(device.volume), 0, 100);
+    }
+    if (typeof device.muted === "boolean") {
+      isMuted = device.muted;
+    }
     applyVolumeUI();
-    renderDeviceUI();
-  }
+    clearError();
 
-  function normalizeDevName(s) {
-    return String(s || "")
-      .toLowerCase()
-      .replace(/^(default|domyślne|communications)\s*-\s*/i, "")
-      .replace(/\s+/g, " ")
-      .trim();
-  }
-
-  async function refreshWebAudioOutputs() {
-    if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) {
-      webDevices = [];
-      return;
-    }
     try {
-      const list = await navigator.mediaDevices.enumerateDevices();
-      webDevices = list.filter(function (d) { return d.kind === "audiooutput"; });
-    } catch (_) {
-      webDevices = [];
-    }
-  }
-
-  async function applySinkToElements(sinkId) {
-    activeWebSinkId = sinkId || "";
-    if (typeof audioCors.setSinkId === "function") {
-      await audioCors.setSinkId(activeWebSinkId);
-    }
-    if (typeof audioFallback.setSinkId === "function") {
-      await audioFallback.setSinkId(activeWebSinkId);
-    }
-    if (audioCtx && typeof audioCtx.setSinkId === "function") {
-      await audioCtx.setSinkId(activeWebSinkId);
-    }
-  }
-
-  async function applyAudioSink(targetId, targetName) {
-    if (typeof audioCors.setSinkId !== "function" && (!audioCtx || typeof audioCtx.setSinkId !== "function")) return;
-    try {
-      if (!targetId || targetId === "default") {
-        await applySinkToElements("");
-        return;
+      const res = await bridgeFetch("/default-device", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ deviceId: device.id })
+      });
+      if (res && Array.isArray(res.devices)) {
+        winDevices = res.devices;
       }
-
-      await refreshWebAudioOutputs();
-
-      // 1. Direct web sinkId match (standalone mode)
-      const direct = webDevices.find(function (d) { return d.deviceId === targetId; });
-      if (direct) {
-        await applySinkToElements(direct.deviceId);
-        return;
+      // Re-bind web audio sinks to "" (system default) so QtWebEngine follows the newly active Windows device
+      if (typeof audioCors.setSinkId === "function") {
+        audioCors.setSinkId("").catch(function () {});
       }
-
-      // 2. Match Windows friendly name -> Chromium audiooutput label
-      const needle = normalizeDevName(targetName);
-      if (needle) {
-        let match = webDevices.find(function (d) {
-          return normalizeDevName(d.label) === needle;
-        });
-        if (!match) {
-          match = webDevices.find(function (d) {
-            const lbl = normalizeDevName(d.label);
-            return lbl && (lbl.includes(needle) || needle.includes(lbl));
-          });
-        }
-        if (match) {
-          await applySinkToElements(match.deviceId);
-          return;
-        }
+      if (typeof audioFallback.setSinkId === "function") {
+        audioFallback.setSinkId("").catch(function () {});
       }
+      if (audioCtx && typeof audioCtx.setSinkId === "function") {
+        audioCtx.setSinkId("").catch(function () {});
+      }
+      renderDeviceUI();
     } catch (err) {
-      showError("Failed to switch audio output: " + (err && err.message ? err.message : "permission denied"));
+      showError("Failed to switch Windows audio device: " + (err && err.message ? err.message : "bridge error"));
     }
   }
 
   async function pollWindowsBridge() {
     try {
-      const resp = await fetch(BRIDGE_URL + "/devices", { cache: "no-store" });
-      if (!resp.ok) throw new Error("HTTP " + resp.status);
-      const data = await resp.json();
+      const data = await bridgeFetch("/devices", { cache: "no-store" });
       if (!data || !data.ok || !Array.isArray(data.devices)) throw new Error("Invalid payload");
 
       winDevices = data.devices;
       setBridgeStatus(true);
 
+      const recentlySwitched = Date.now() - lastLocalDeviceSwitchAt < 900;
       const defaultDev = winDevices.find(function (d) { return d.isDefault; }) || winDevices[0];
+
       let activeDev = defaultDev;
-      if (selectedDeviceId && selectedDeviceId !== "default") {
-        const found = winDevices.find(function (d) { return d.id === selectedDeviceId; });
-        if (found) {
-          activeDev = found;
-        } else {
-          selectedDeviceId = "default";
-        }
+      if (recentlySwitched && activeWinDeviceId) {
+        const pending = winDevices.find(function (d) { return d.id === activeWinDeviceId; });
+        if (pending) activeDev = pending;
       }
 
       if (activeDev) {
-        selectedDeviceName = selectedDeviceId === "default" ? "Default: " + activeDev.name : activeDev.name;
-        deviceLabel.textContent = selectedDeviceName;
+        activeWinDeviceId = activeDev.id;
+        deviceLabel.textContent = activeDev.name;
 
-        // Sync volume from Windows unless user is currently dragging or just changed slider
         const recentlyWritten = Date.now() - lastLocalVolumeWriteAt < 750;
         if (!isDraggingSlider && !recentlyWritten) {
           let changed = false;
@@ -496,7 +497,8 @@
         }
       }
 
-      if (deviceMenu.matches && ((supportsPopover && deviceMenu.matches(":popover-open")) || deviceMenu.classList.contains("is-open"))) {
+      const menuOpen = (supportsPopover && deviceMenu.matches(":popover-open")) || deviceMenu.classList.contains("is-open");
+      if (menuOpen) {
         renderDeviceUI();
       }
     } catch (_) {
@@ -507,86 +509,42 @@
   function renderDeviceUI() {
     deviceMenuList.innerHTML = "";
 
-    const options = [];
     if (bridgeAvailable && winDevices.length > 0) {
-      const def = winDevices.find(function (d) { return d.isDefault; }) || winDevices[0];
-      options.push({
-        id: "default",
-        name: "Windows Default (" + (def ? def.name : "Active") + ")",
-        meta: def ? def.volume + "%" : "WIN",
-        volume: def ? def.volume : null,
-        muted: def ? def.muted : null
-      });
-      winDevices.forEach(function (d) {
-        options.push({
-          id: d.id,
-          name: d.name,
-          meta: d.muted ? "MUTE" : d.volume + "%",
-          volume: d.volume,
-          muted: d.muted
+      winDevices.forEach(function (dev) {
+        const isActive = dev.id === activeWinDeviceId || (!activeWinDeviceId && dev.isDefault);
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "menu-item" + (isActive ? " active" : "");
+        if (!("focusGroup" in HTMLElement.prototype)) btn.setAttribute("role", "menuitem");
+
+        const nameEl = document.createElement("span");
+        nameEl.className = "menu-item-name";
+        nameEl.textContent = dev.name;
+
+        const metaEl = document.createElement("span");
+        metaEl.className = "menu-item-meta";
+        metaEl.textContent = dev.muted ? "MUTE" : dev.volume + "%";
+
+        btn.appendChild(nameEl);
+        btn.appendChild(metaEl);
+
+        btn.addEventListener("click", function () {
+          closePopover(deviceMenu, deviceTrigger);
+          switchWindowsDefaultDevice(dev);
         });
+
+        deviceMenuList.appendChild(btn);
       });
-    } else {
-      options.push({
-        id: "default",
-        name: "Default (Windows)",
-        meta: "AUTO"
-      });
-      webDevices.forEach(function (d, idx) {
-        if (!d.deviceId || d.deviceId === "default" || d.deviceId === "communications") return;
-        options.push({
-          id: d.deviceId,
-          name: d.label || "Audio Output #" + (idx + 1),
-          meta: "WEB"
-        });
-      });
+      return;
     }
 
-    const activeOpt = options.find(function (o) { return o.id === selectedDeviceId; }) || options[0];
-    if (activeOpt) {
-      deviceLabel.textContent = activeOpt.name;
-    }
-
-    options.forEach(function (opt) {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "menu-item" + (opt.id === selectedDeviceId ? " active" : "");
-      if (!("focusGroup" in HTMLElement.prototype)) btn.setAttribute("role", "menuitem");
-
-      const nameEl = document.createElement("span");
-      nameEl.className = "menu-item-name";
-      nameEl.textContent = opt.name;
-
-      const metaEl = document.createElement("span");
-      metaEl.className = "menu-item-meta";
-      metaEl.textContent = opt.meta;
-
-      btn.appendChild(nameEl);
-      btn.appendChild(metaEl);
-
-      btn.addEventListener("click", function () {
-        closePopover(deviceMenu, deviceTrigger);
-        selectedDeviceId = opt.id;
-        selectedDeviceName = opt.name;
-        deviceLabel.textContent = opt.name;
-        if (typeof opt.volume === "number") {
-          volumePercent = clamp(Math.round(opt.volume), 0, 100);
-        }
-        if (typeof opt.muted === "boolean") {
-          isMuted = opt.muted;
-        }
-        applyVolumeUI();
-        saveState();
-        clearError();
-        applyAudioSink(opt.id, opt.name);
-        renderDeviceUI();
-      });
-
-      deviceMenuList.appendChild(btn);
-    });
+    const hint = document.createElement("div");
+    hint.className = "menu-hint";
+    hint.textContent = "Windows Audio Bridge is not running. Start companion\\start-audio-bridge.bat (or install-autostart.ps1) to list Windows playback devices and sync Windows volume.";
+    deviceMenuList.appendChild(hint);
   }
 
-  // ================= WEB AUDIO FFT EQUALIZER =================
+  // ================= WEB AUDIO FULL-SPECTRUM EQUALIZER =================
   function ensureAudioGraph() {
     if (audioCtx) {
       if (audioCtx.state === "suspended") {
@@ -607,10 +565,6 @@
       sourceNode = audioCtx.createMediaElementSource(audioCors);
       sourceNode.connect(analyser);
       analyser.connect(audioCtx.destination);
-
-      if (activeWebSinkId && typeof audioCtx.setSinkId === "function") {
-        audioCtx.setSinkId(activeWebSinkId).catch(function () {});
-      }
 
       freqData = new Uint8Array(analyser.frequencyBinCount);
     } catch (_) {
@@ -642,7 +596,7 @@
     eqCtx.clearRect(0, 0, w, h);
 
     // Subtle dark horizontal grid lines
-    eqCtx.strokeStyle = "rgba(45, 255, 138, 0.07)";
+    eqCtx.strokeStyle = "rgba(255, 255, 255, 0.05)";
     eqCtx.lineWidth = 1;
     const gridLines = 4;
     for (let g = 1; g <= gridLines; g++) {
@@ -678,11 +632,14 @@
     const gap = Math.max(4, Math.floor(usableW * 0.012));
     const barW = Math.max(4, (usableW - gap * (barCount - 1)) / barCount);
 
+    // Full-spectrum vertical gradient: light blue -> green -> yellow -> orange -> red -> purple
     const grad = eqCtx.createLinearGradient(0, h - padBottom, 0, padTop);
-    grad.addColorStop(0, "#059669");
-    grad.addColorStop(0.55, "#19e67a");
-    grad.addColorStop(0.88, "#4dff9e");
-    grad.addColorStop(1, "#caffdf");
+    grad.addColorStop(0.00, "#38bdf8");
+    grad.addColorStop(0.22, "#22ff88");
+    grad.addColorStop(0.44, "#facc15");
+    grad.addColorStop(0.64, "#fb923c");
+    grad.addColorStop(0.82, "#ef4444");
+    grad.addColorStop(1.00, "#a855f7");
 
     const t = (now || 0) * 0.001;
     const volScale = isMuted ? 0.06 : Math.max(0.2, volumePercent / 100);
@@ -705,10 +662,9 @@
             count++;
           }
           const avg = count > 0 ? sum / count / 255 : 0;
-          const tilt = 0.92 + (i / barCount) * 0.42;
+          const tilt = 0.94 + (i / barCount) * 0.44;
           target = clamp(avg * tilt, 0.04, 1);
         } else if (!reducedMotion) {
-          // Smooth fallback pulse when playing a non-CORS backup stream
           const wave =
             0.35 +
             0.25 * Math.sin(t * 3.2 + i * 0.45) +
@@ -737,19 +693,22 @@
 
       eqCtx.save();
       if (barValues[i] > 0.04) {
-        eqCtx.shadowColor = "rgba(45, 255, 138, 0.55)";
-        eqCtx.shadowBlur = 10;
+        const topRgb = sampleSpectrumRgb(barValues[i]);
+        eqCtx.shadowColor = "rgba(" + topRgb.r + ", " + topRgb.g + ", " + topRgb.b + ", 0.26)";
+        eqCtx.shadowBlur = 5;
         eqCtx.fillStyle = grad;
       } else {
-        eqCtx.fillStyle = "rgba(45, 255, 138, 0.16)";
+        eqCtx.fillStyle = "rgba(56, 189, 248, 0.14)";
       }
       drawRoundedRect(eqCtx, x, y, barW, barH, r);
       eqCtx.fill();
       eqCtx.restore();
 
+      // Peak hold cap colored to match its height on the spectrum scale
       if (peakValues[i] > 0.06) {
+        const peakRgb = sampleSpectrumRgb(peakValues[i]);
         const capY = h - padBottom - peakValues[i] * usableH - 4;
-        eqCtx.fillStyle = "#b8ffd4";
+        eqCtx.fillStyle = "rgba(" + peakRgb.r + ", " + peakRgb.g + ", " + peakRgb.b + ", 0.95)";
         drawRoundedRect(eqCtx, x, Math.max(padTop, capY), barW, 3, 1.5);
         eqCtx.fill();
       }
@@ -805,7 +764,6 @@
     if (failedIndex !== currentStreamIndex) return;
     clearConnectTimeout();
 
-    // If CORS failed on this URL, retry same URL without CORS before moving to next server
     if (wasCors) {
       tryStreamUrl(station, failedIndex, token, false);
       return;
@@ -884,7 +842,6 @@
     playbackToken += 1;
     const token = playbackToken;
     applyVolumeUI();
-    applyAudioSink(selectedDeviceId, selectedDeviceName);
     tryStreamUrl(station, 0, token, true);
   }
 
@@ -966,52 +923,15 @@
 
   setupPopover(stationTrigger, stationMenu, renderStationUI);
   setupPopover(deviceTrigger, deviceMenu, function () {
-    refreshWebAudioOutputs().then(renderDeviceUI);
-    pollWindowsBridge();
+    pollWindowsBridge().then(renderDeviceUI);
   });
-
-  // ================= iCUE INTEGRATION =================
-  function readIcueGlobal(name) {
-    try {
-      if (typeof window[name] !== "undefined") return window[name];
-    } catch (_) {}
-    try {
-      if (name === "icueVolume" && typeof icueVolume !== "undefined") return icueVolume;
-      if (name === "icueStation" && typeof icueStation !== "undefined") return icueStation;
-    } catch (_) {}
-    return undefined;
-  }
-
-  function syncFromICUE() {
-    const vol = readIcueGlobal("icueVolume");
-    if (!bridgeAvailable && typeof vol === "number" && !Number.isNaN(vol)) {
-      volumePercent = clamp(Math.round(vol), 0, 100);
-      applyVolumeUI();
-    }
-    const st = readIcueGlobal("icueStation");
-    if (typeof st === "string") {
-      const target = findStationByName(st);
-      if (target && target.id !== activeStationId) {
-        selectStation(target.id, false);
-      }
-    }
-  }
-
-  window.icueEvents = {
-    onICUEInitialized: syncFromICUE,
-    onDataUpdated: syncFromICUE
-  };
 
   // ================= BOOT =================
   loadSavedState();
   applyVolumeUI();
   renderStationUI();
-  refreshWebAudioOutputs().then(renderDeviceUI);
+  renderDeviceUI();
   pollWindowsBridge();
-  setInterval(pollWindowsBridge, 700);
+  setInterval(pollWindowsBridge, 600);
   drawEqualizer(0);
-
-  if (typeof window.iCUE_initialized !== "undefined" && window.iCUE_initialized) {
-    syncFromICUE();
-  }
 })();
