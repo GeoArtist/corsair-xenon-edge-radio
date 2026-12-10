@@ -245,6 +245,58 @@
     return null;
   }
 
+  function pickCurrentEskaTrack(list) {
+    if (!Array.isArray(list) || list.length === 0) return null;
+    const now = Date.now();
+    let best = null;
+    let bestStart = -Infinity;
+
+    for (let i = 0; i < list.length; i++) {
+      const item = list[i];
+      if (!item || !item.name) continue;
+      const startMs = item.start_time ? Date.parse(item.start_time) : NaN;
+      const endMs = item.end_time ? Date.parse(item.end_time) : NaN;
+      if (!Number.isNaN(startMs) && startMs <= now + 5000) {
+        if (!Number.isNaN(endMs) && endMs < now - 15000) continue;
+        if (startMs > bestStart) {
+          bestStart = startMs;
+          best = item;
+        }
+      }
+    }
+
+    if (!best) {
+      best = list[list.length - 1];
+    }
+    if (!best) return null;
+
+    const artists = Array.isArray(best.artists)
+      ? best.artists.map(function (a) { return a && a.name ? String(a.name).trim() : ""; }).filter(Boolean).join(", ")
+      : "";
+    return { title: best.name || "", artist: artists };
+  }
+
+  async function fetchJsonWithFallback(primaryUrl, fallbackUrl, signal) {
+    const urls = [];
+    if (primaryUrl) urls.push(primaryUrl);
+    if (fallbackUrl) {
+      const sep = fallbackUrl.indexOf("?") >= 0 ? "&" : "?";
+      urls.push(fallbackUrl + sep + "_t=" + Math.floor(Date.now() / 15000));
+    }
+
+    for (let i = 0; i < urls.length; i++) {
+      try {
+        const resp = await fetch(urls[i], { cache: "no-store", signal: signal });
+        if (resp.ok) {
+          return await resp.json();
+        }
+      } catch (_) {
+        // Try next URL (e.g. CORS fallback)
+      }
+    }
+    return null;
+  }
+
   async function pollNowPlayingOnce(station, token) {
     if (!station || station.id === "off" || token !== nowPlayingToken) return;
     const cfg = station.nowPlaying || { type: "icy" };
@@ -254,12 +306,15 @@
     }
     const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
     nowPlayingAbort = ctrl;
-    const timeoutId = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (_) {} }, 5000) : null;
+    const timeoutId = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (_) {} }, 6000) : null;
 
     try {
       let track = null;
 
-      if (cfg.type === "rmfon" && cfg.url) {
+      if (cfg.type === "eska" && (cfg.url || cfg.fallbackUrl)) {
+        const list = await fetchJsonWithFallback(cfg.url, cfg.fallbackUrl, ctrl ? ctrl.signal : undefined);
+        track = pickCurrentEskaTrack(list);
+      } else if (cfg.type === "rmfon" && cfg.url) {
         const resp = await fetch(cfg.url, { cache: "no-store", signal: ctrl ? ctrl.signal : undefined });
         if (resp.ok) {
           const list = await resp.json();

@@ -57,6 +57,13 @@ foreach ($st in $config.stations) {
             $domains.Add($npBase)
         }
     }
+    if ($st.nowPlaying -and $st.nowPlaying.fallbackUrl) {
+        $fbUri = [System.Uri]$st.nowPlaying.fallbackUrl
+        $fbBase = Get-BaseDomain -HostName $fbUri.Host
+        if (-not $domains.Contains($fbBase)) {
+            $domains.Add($fbBase)
+        }
+    }
 }
 
 $manifest = Get-Content -Raw -Encoding UTF8 $manifestFile | ConvertFrom-Json
