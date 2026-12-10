@@ -9,21 +9,22 @@
 
   --neon: #2dff8a;
   --neon-bright: #8cffc0;
-  --neon-border: color-mix(in oklab, var(--neon) 22%, transparent);
-  --neon-border-strong: color-mix(in oklab, var(--neon) 52%, transparent);
-  --neon-glow: color-mix(in oklab, var(--neon) 14%, transparent);
-  --neon-soft: color-mix(in oklab, var(--neon) 10%, transparent);
+  --neon-border: color-mix(in oklab, var(--neon) 34%, transparent);
+  --neon-border-strong: color-mix(in oklab, var(--neon) 72%, transparent);
+  --neon-glow: color-mix(in oklab, var(--neon) 16%, transparent);
+  --neon-soft: color-mix(in oklab, var(--neon) 11%, transparent);
 
-  --border-subtle: rgba(255, 255, 255, 0.13);
+  --border-subtle: rgba(255, 255, 255, 0.2);
+  --border-width: 2px;
   --text-primary: #f2fff7;
   --text-secondary: #a4b8aa;
 
   --danger: #ff4d5e;
   --danger-bg: rgba(255, 77, 94, 0.14);
-  --danger-border: rgba(255, 77, 94, 0.5);
+  --danger-border: rgba(255, 77, 94, 0.62);
 
   --radius-lg: 14px;
-  --radius-md: 11px;
+  --radius-md: 10px;
   --vol-pct: 70%;
 }
 
@@ -47,6 +48,10 @@ body {
   color: var(--text-primary);
 }
 
+body {
+  padding: 5px;
+}
+
 .hidden {
   display: none !important;
 }
@@ -60,11 +65,11 @@ body {
 .widget {
   width: 100%;
   height: 100%;
-  padding: clamp(12px, 3vmin, 22px);
+  padding: clamp(10px, 2.6vmin, 18px);
   display: flex;
   flex-direction: column;
-  gap: clamp(10px, 2.5vmin, 18px);
-  border: 1px solid var(--neon-border);
+  gap: clamp(9px, 2.2vmin, 15px);
+  border: var(--border-width) solid var(--neon-border);
   border-radius: 16px;
   box-shadow: inset 0 0 14px color-mix(in oklab, var(--neon) 3%, transparent);
 }
@@ -84,18 +89,19 @@ body {
   align-items: center;
 }
 
-/* Single Seamless Pill Station Logo Dropdown Trigger */
+/* Single Seamless Rounded-Rectangle Station Logo Dropdown Trigger */
 .logo-trigger {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   padding: 0;
-  border-radius: 999px;
-  border: none;
-  background: transparent;
+  border-radius: var(--radius-lg);
+  border: var(--border-width) solid var(--neon-border);
+  background: var(--surface);
   cursor: pointer;
   overflow: hidden;
   transition:
+    border-color 160ms ease-out,
     box-shadow 170ms ease-out,
     filter 160ms ease-out,
     translate 140ms ease-out,
@@ -104,10 +110,9 @@ body {
 
 .logo-trigger:hover {
   translate: 0 -1px;
-  filter: brightness(1.07);
-  box-shadow:
-    0 0 0 2px color-mix(in oklab, var(--neon) 38%, transparent),
-    0 4px 12px var(--neon-glow);
+  filter: brightness(1.06);
+  border-color: var(--neon-border-strong);
+  box-shadow: 0 4px 12px var(--neon-glow);
 }
 
 .logo-trigger:active {
@@ -116,14 +121,14 @@ body {
 }
 
 .logo-trigger[aria-expanded="true"] {
-  box-shadow: 0 0 0 2px color-mix(in oklab, var(--neon) 45%, transparent);
+  border-color: var(--neon-border-strong);
+  box-shadow: 0 0 10px var(--neon-glow);
 }
 
 .station-logo {
-  height: clamp(50px, 13.5vmin, 64px);
+  height: clamp(46px, 12.5vmin, 60px);
   width: auto;
   display: block;
-  border-radius: 999px;
 }
 
 /* Power Button */
@@ -132,9 +137,9 @@ body {
   align-items: center;
   justify-content: center;
   gap: 10px;
-  padding: clamp(12px, 3vmin, 18px) clamp(20px, 3.4vw, 30px);
-  border-radius: 999px;
-  border: 1.5px solid var(--neon-border);
+  padding: clamp(11px, 2.6vmin, 16px) clamp(20px, 3.2vw, 28px);
+  border-radius: var(--radius-lg);
+  border: var(--border-width) solid var(--neon-border);
   background: var(--surface-elevated);
   color: var(--text-primary);
   font-size: clamp(17px, 4.2vmin, 23px);
@@ -172,7 +177,7 @@ body {
   background: var(--danger-bg);
   border-color: var(--danger);
   color: #ffd0d5;
-  box-shadow: 0 0 10px rgba(255, 77, 94, 0.22);
+  box-shadow: 0 0 10px rgba(255, 77, 94, 0.24);
 }
 
 /* ================= TOP-LAYER POPOVER MENU ================= */
@@ -180,14 +185,14 @@ body {
   position: fixed;
   margin: 0;
   padding: 8px;
-  border-radius: 22px;
-  border: 1.5px solid var(--neon-border-strong);
+  border-radius: var(--radius-lg);
+  border: var(--border-width) solid var(--neon-border-strong);
   background: #0e151e;
   color: var(--text-primary);
   box-shadow: 0 14px 34px rgba(0, 0, 0, 0.72), 0 0 10px var(--neon-glow);
   min-width: 310px;
-  max-width: min(460px, calc(100vw - 24px));
-  max-height: calc(100vh - 24px);
+  max-width: min(460px, calc(100vw - 20px));
+  max-height: calc(100vh - 20px);
   overflow-y: auto;
   inset: auto;
   transform-origin: top left;
@@ -245,7 +250,7 @@ body {
   gap: 14px;
   padding: 10px 14px;
   border-radius: var(--radius-md);
-  border: 1px solid transparent;
+  border: var(--border-width) solid transparent;
   background: transparent;
   color: var(--text-primary);
   font-size: clamp(17px, 4vmin, 22px);
@@ -283,9 +288,10 @@ body {
 }
 
 .menu-station-logo {
-  height: clamp(38px, 9.5vmin, 48px);
+  height: clamp(38px, 9.5vmin, 46px);
   width: auto;
-  border-radius: 999px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
   flex-shrink: 0;
 }
 
@@ -315,13 +321,18 @@ body {
 .eq-stage {
   position: relative;
   flex: 1;
-  min-height: 90px;
+  min-height: 84px;
   width: 100%;
   border-radius: var(--radius-lg);
-  border: 1.5px solid var(--neon-border);
+  border: var(--border-width) solid var(--neon-border);
   background: linear-gradient(180deg, #0a1017 0%, #070b10 100%);
   box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.6);
   overflow: hidden;
+  transition: border-color 160ms ease-out;
+}
+
+.eq-stage:hover {
+  border-color: color-mix(in oklab, var(--neon) 52%, transparent);
 }
 
 .eq-canvas {
@@ -366,9 +377,9 @@ body {
   display: flex;
   align-items: center;
   gap: clamp(12px, 2.2vw, 20px);
-  padding: clamp(10px, 2.6vmin, 16px) clamp(14px, 2.6vw, 22px);
+  padding: clamp(9px, 2.3vmin, 14px) clamp(14px, 2.6vw, 22px);
   border-radius: var(--radius-lg);
-  border: 1.5px solid var(--border-subtle);
+  border: var(--border-width) solid var(--neon-border);
   background: var(--surface);
   flex-shrink: 0;
   transition: border-color 160ms ease-out, box-shadow 180ms ease-out;
