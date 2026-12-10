@@ -1,0 +1,24 @@
+{
+  "name": "corsair-xeneon-edge-radio",
+  "version": "5.0.0",
+  "private": true,
+  "description": "Standalone Corsair XENEON EDGE internet radio widget built with Vite+, TypeScript, and Fallow.",
+  "type": "module",
+  "scripts": {
+    "build": "vp build",
+    "package": "vp build && node scripts/package-widget.mjs",
+    "check": "vp check",
+    "lint": "vp lint",
+    "fmt": "vp fmt",
+    "typecheck": "tsc --noEmit",
+    "fallow": "fallow --summary",
+    "fallow:check": "fallow dead-code && fallow dupes --threshold 1",
+    "verify": "vp check && tsc --noEmit && fallow dead-code && fallow dupes --threshold 1 && vp run package"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "fallow": "latest",
+    "typescript": "^5.8.3",
+    "vite-plus": "latest"
+  }
+}

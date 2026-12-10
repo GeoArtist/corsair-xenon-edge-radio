@@ -35,9 +35,19 @@
           popovertarget="stationMenu"
           aria-haspopup="menu"
           aria-expanded="false"
-          title="Click station logo to switch stations"
+          title="Click to select radio station"
         >
-          <img class="station-logo" id="activeLogoImg" src="resources/logo-off.svg" alt="Radio off" />
+          <span class="off-brand" id="offBrandContent">
+            <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"></circle>
+              <path d="M8.5 15.5a5 5 0 0 1 0-7"></path>
+              <path d="M15.5 8.5a5 5 0 0 1 0 7"></path>
+              <path d="M5.5 18.5a9.2 9.2 0 0 1 0-13"></path>
+              <path d="M18.5 5.5a9.2 9.2 0 0 1 0 13"></path>
+            </svg>
+            <span>RADIO</span>
+          </span>
+          <img class="station-logo hidden" id="activeLogoImg" src="resources/logo-off.svg" alt="Radio off" />
         </button>
 
         <div id="stationMenu" class="menu-popover station-popover" popover="auto">
@@ -45,7 +55,7 @@
         </div>
       </div>
 
-      <!-- Centered Now Playing Track Info (green title + white artist, matching dashboard cards) -->
+      <!-- Centered Now Playing Track Info -->
       <div class="now-playing hidden" id="nowPlaying" aria-live="polite">
         <span class="now-playing-title" id="nowPlayingTitle"></span>
         <span class="now-playing-artist" id="nowPlayingArtist"></span>

@@ -10,6 +10,7 @@ desktop.ini
 
 # Local tooling / AI agent skills
 .agents/
+.fallow/
 skills-lock.json
 node_modules/
 .env

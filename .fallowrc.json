@@ -1,0 +1,12 @@
+{
+  "$schema": "https://raw.githubusercontent.com/fallow-rs/fallow/main/schema.json",
+  "entry": ["scripts/package-widget.mjs", "vite.config.ts", "src/styles/style.css"],
+  "ignorePatterns": ["dist/**", "src/template/**"],
+  "rules": {
+    "unused-files": "error",
+    "unused-exports": "error",
+    "unused-types": "error",
+    "unused-dependencies": "error",
+    "circular-dependencies": "error"
+  }
+}

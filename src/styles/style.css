@@ -15,7 +15,7 @@
   --white: #ffffff;
   --text-muted: rgba(255, 255, 255, 0.72);
 
-  /* Refined dark Liquid Glass surface & rim tokens (matches crypto/stock cards) */
+  /* Refined dark Liquid Glass surface & rim tokens */
   --glass-border: rgba(255, 255, 255, 0.11);
   --glass-border-hover: color-mix(in oklab, var(--green) 58%, rgba(255, 255, 255, 0.22));
   --glass-highlight: rgba(255, 255, 255, 0.11);
@@ -57,7 +57,7 @@ body {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
   background: var(--bg-base);
   color: var(--white);
 }
@@ -86,7 +86,10 @@ body {
   background-color: var(--card-surface);
   border: var(--border-width) solid rgba(255, 255, 255, 0.08);
   border-radius: var(--radius-outer);
-  transition: background-color 180ms ease-out, border-color 180ms ease-out, box-shadow 180ms ease-out;
+  transition:
+    background-color 180ms ease-out,
+    border-color 180ms ease-out,
+    box-shadow 180ms ease-out;
 }
 
 body.liquid-glass .widget {
@@ -122,10 +125,13 @@ body.liquid-glass .widget {
   border-radius: var(--radius-lg);
   border: none;
   background: transparent;
+  color: var(--white);
   cursor: pointer;
   overflow: hidden;
   transition:
     border-color 160ms ease-out,
+    background-color 160ms ease-out,
+    color 160ms ease-out,
     box-shadow 170ms ease-out,
     filter 160ms ease-out,
     translate 140ms ease-out,
@@ -143,23 +149,42 @@ body.liquid-glass .widget {
   scale: 0.97;
 }
 
-.logo-trigger[aria-expanded="true"] {
+.logo-trigger[aria-expanded='true'] {
   box-shadow: none;
 }
 
-/* Glass border shown only when radio is OFF (no station logo active) */
+/* Off state: matches ON button (white default -> green accent on hover) */
 .logo-trigger.is-off {
+  padding: clamp(11px, 2.6vmin, 15px) clamp(20px, 3.2vw, 28px);
   border: var(--border-width) solid var(--glass-border);
-  background-color: var(--card-bg);
+  background-color: color-mix(in oklab, var(--card-bg) 85%, white 7%);
+  color: var(--white);
 }
 
 body.liquid-glass .logo-trigger.is-off {
+  background-image: var(--glass-sheen);
   box-shadow: inset 0 1px 0 var(--glass-highlight);
 }
 
 .logo-trigger.is-off:hover {
+  translate: 0 0;
+  filter: none;
   border-color: var(--glass-border-hover);
-  box-shadow: inset 0 1px 0 var(--glass-highlight), 0 0 10px var(--green-glow);
+  color: var(--accent);
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    0 0 10px var(--green-glow);
+}
+
+.off-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: clamp(17px, 4.2vmin, 22px);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-shadow: none;
+  -webkit-font-smoothing: antialiased;
 }
 
 .station-logo {
@@ -169,12 +194,7 @@ body.liquid-glass .logo-trigger.is-off {
   border-radius: var(--radius-lg);
 }
 
-.logo-trigger.is-off .station-logo {
-  height: clamp(44px, 12vmin, 56px);
-  border-radius: 0;
-}
-
-/* Centered Now Playing Track Info (green title + crisp white artist, matching stock/crypto cards) */
+/* Centered Now Playing Track Info (bumped 1-2 steps for crisp readability) */
 .now-playing {
   flex: 1;
   min-width: 0;
@@ -190,9 +210,9 @@ body.liquid-glass .logo-trigger.is-off {
 .now-playing-title {
   width: 100%;
   color: var(--accent);
-  font-size: clamp(21px, 5.2vmin, 28px);
+  font-size: clamp(23px, 5.8vmin, 31px);
   font-weight: 700;
-  line-height: 1.18;
+  line-height: 1.15;
   letter-spacing: 0.01em;
   white-space: nowrap;
   overflow: hidden;
@@ -204,9 +224,9 @@ body.liquid-glass .logo-trigger.is-off {
 .now-playing-artist {
   width: 100%;
   color: var(--white);
-  font-size: clamp(16px, 4vmin, 21px);
+  font-size: clamp(18px, 4.4vmin, 23px);
   font-weight: 500;
-  line-height: 1.18;
+  line-height: 1.15;
   opacity: 0.9;
   white-space: nowrap;
   overflow: hidden;
@@ -249,7 +269,9 @@ body.liquid-glass .power-btn {
 .power-btn:hover {
   border-color: var(--glass-border-hover);
   color: var(--accent);
-  box-shadow: inset 0 1px 0 var(--glass-highlight), 0 0 10px var(--green-glow);
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    0 0 10px var(--green-glow);
 }
 
 .power-btn:active {
@@ -266,7 +288,9 @@ body.liquid-glass .power-btn {
   background-color: var(--red-soft);
   border-color: var(--red);
   color: #ffd5d2;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 0 10px rgba(255, 69, 58, 0.25);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 0 10px rgba(255, 69, 58, 0.25);
 }
 
 /* ================= TOP-LAYER LIQUID GLASS POPOVER MENU ================= */
@@ -308,7 +332,11 @@ body.liquid-glass .menu-popover {
   .menu-popover {
     opacity: 0;
     scale: 0.96;
-    transition: opacity 140ms ease-out, scale 140ms ease-out, display 140ms ease-out, overlay 140ms ease-out;
+    transition:
+      opacity 140ms ease-out,
+      scale 140ms ease-out,
+      display 140ms ease-out,
+      overlay 140ms ease-out;
     transition-behavior: allow-discrete;
   }
 
@@ -326,7 +354,10 @@ body.liquid-glass .menu-popover {
 
 @media (prefers-reduced-motion: reduce) {
   .menu-popover {
-    transition: opacity 90ms ease-out, display 90ms ease-out, overlay 90ms ease-out;
+    transition:
+      opacity 90ms ease-out,
+      display 90ms ease-out,
+      overlay 90ms ease-out;
     transition-behavior: allow-discrete;
   }
 }
@@ -483,7 +514,9 @@ body.liquid-glass .eq-stage {
   border: var(--border-width) solid rgba(255, 255, 255, 0.08);
   background-color: rgba(0, 0, 0, 0.34);
   flex-shrink: 0;
-  transition: border-color 160ms ease-out, box-shadow 180ms ease-out;
+  transition:
+    border-color 160ms ease-out,
+    box-shadow 180ms ease-out;
 }
 
 body.liquid-glass .volume-bar {
@@ -567,7 +600,9 @@ body.liquid-glass .volume-bar {
   border: 2.5px solid var(--green);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
   cursor: pointer;
-  transition: scale 130ms ease-out, background-color 150ms ease-out;
+  transition:
+    scale 130ms ease-out,
+    background-color 150ms ease-out;
 }
 
 #volumeSlider::-webkit-slider-thumb:hover {

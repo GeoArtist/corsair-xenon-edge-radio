@@ -1,10 +1,12 @@
 # Corsair XENEON EDGE — Internet Radio Widget
 
-A standalone, zero-dependency **Corsair iCUE widget (`.icuewidget`)** for the **Corsair XENEON EDGE** touchscreen display featuring a full-spectrum real-time FFT audio equalizer with ghost trails, a seamless station logo switcher, and built-in volume control — no background services or companion apps required.
+A standalone **Corsair iCUE widget (`.icuewidget`)** for the **Corsair XENEON EDGE** touchscreen display featuring a real-time FFT audio equalizer with trailing ghost shadows, a seamless station logo switcher, live "Now Playing" track info, and Liquid Glass appearance controls — no background services or companion apps required.
+
+Built with **TypeScript**, **Vite+ (`vp`)** (Rolldown bundler + Oxlint + Oxfmt), and **Fallow** static analysis.
 
 ## Preview
 
-### Playing (Live Full-Spectrum Equalizer)
+### Playing (Live Equalizer & Now Playing)
 ![Internet Radio widget playing ESKA Olsztyn](docs/preview-playing.png)
 
 ### Station Picker Dropdown
@@ -15,28 +17,53 @@ A standalone, zero-dependency **Corsair iCUE widget (`.icuewidget`)** for the **
 
 ## Features
 
-- **100% Standalone (Zero Background Processes)** — Runs natively inside Corsair iCUE and plays audio directly through your active Windows playback device.
-- **Liquid Glass Dashboard Aesthetic & iCUE Appearance Settings** — Designed to match modern dark Liquid Glass iCUE widgets (`#16191d` / `#22262b` surfaces, `#5ddd32` / `#30d158` green accents, `#ff453a` danger red, `#ffffff` secondary text). Customize Background Color, Card Color, Accent Color, Liquid Glass toggle, and Equalizer Style directly in iCUE's widget settings panel.
-- **Seamless Station Logo Dropdown** — Tap the active station logo in the top-left corner directly to switch stations or turn the radio off. The station logo displays borderless when playing and framed cleanly when off.
-- **Live "Now Playing" Display** — Shows the currently playing song title and artist centered in the top bar (using official APIs for ESKA Olsztyn, RMF FM, and Radio ZET, with schedule caching for instant station switching and automatic ICY fallback for custom Icecast streams).
-- **Dual-Mode Live Audio Equalizer (Web Audio FFT)** — Choose between **Liquid Green** (translucent area-chart style green fill with a crisp bright top edge and trailing ghost shadow) or **Rainbow Spectrum** (green → yellow → orange → red → purple) right in iCUE settings.
-- **Configurable Streams (`stations.json`)** — Add, edit, or replace radio stations in a single JSON config file. Running `build.ps1` automatically syncs the widget bundle and `manifest.json` URL permissions.
+- **100% Standalone (Zero Background Processes)** — Compiles to a single classic IIFE bundle that runs natively inside Corsair iCUE and plays audio directly through your active Windows playback device.
+- **Liquid Glass Dashboard Aesthetic & iCUE Appearance Settings** — Designed to match modern dark Liquid Glass iCUE widgets (`#000000` canvas, `#22262b` translucent card surface, `#5ddd32` / `#30d158` green accents, `#ff9f2e` amber OFF state, `#ff453a` mute/error red, `#ffffff` secondary text). Customize **Background Color**, **Card Color**, **Card Opacity (%)**, **Title Color**, **Liquid Glass Effect**, and **Equalizer Style** directly inside iCUE.
+- **Seamless Station Logo Dropdown** — Tap the active station logo in the top-left corner directly to switch stations or turn the radio off. Displays borderless when a station is active and as a clean white-to-green `RADIO` Liquid Glass button matching `ON` when idle.
+- **Live "Now Playing" Display** — Shows the current song title and artist centered in the top bar (ESKA Olsztyn via OnlineRadioBox, RMF FM via RMFon, Radio ZET via Eurozet RDS, plus automatic ICY metadata fallback for custom Icecast streams).
+- **Dual-Mode Live Audio Equalizer (Web Audio FFT)** — Switch between **Green to Red** (`#5ddd32` → `#facc15` → `#fb923c` → `#ff453a`) and **Liquid Green** (translucent area-chart style green fill) with subtle trailing ghost shadows and floating peak caps.
+- **Configurable Streams (`stations.json`)** — Add, edit, or replace radio stations in a single JSON config file. Packaging automatically syncs `stations-config.js` and `manifest.json` URL permissions.
 
-## Quick Start
+## Development & Build
 
-### 1. Build the `.icuewidget` Package
+### Prerequisites
+
+- [Vite+ (`vp`)](https://viteplus.dev/) (manages Node.js, pnpm, Rolldown builds, Oxlint, and Oxfmt)
+
+### 1. Install Dependencies
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
+vp install
 ```
 
-Outputs `dist/xeneon-edge-radio.icuewidget`.
+### 2. Verify Code Quality & Build the `.icuewidget` Package
 
-### 2. Import into Corsair iCUE
+```powershell
+vp run verify
+```
+
+This runs the full pipeline:
+1. `vp check` — formatting (**Oxfmt**) and linting (**Oxlint**)
+2. `tsc --noEmit` — strict **TypeScript** type checking
+3. `fallow dead-code` & `fallow dupes` — unused code, unused types/exports, circular dependency, and duplication checks (**Fallow**)
+4. `vp build` + `scripts/package-widget.mjs` — compiles `src/*.ts` into an iCUE-compatible IIFE bundle and packages `dist/xeneon-edge-radio.icuewidget`
+
+You can also run individual commands:
+
+```powershell
+vp check              # Format & lint check (Oxfmt + Oxlint)
+vp check --fix        # Auto-format and auto-fix lint issues
+vp run typecheck      # Strict TypeScript check
+vp run fallow         # Full Fallow health, dead-code & duplication summary
+vp run package        # Build & package dist/xeneon-edge-radio.icuewidget
+.\build.ps1           # PowerShell shortcut for `vp run package`
+```
+
+### 3. Import into Corsair iCUE
 
 1. Open **Corsair iCUE** → **XENEON EDGE** → **Widgets**.
 2. Click **`+` (Import Widget)** and select `dist/xeneon-edge-radio.icuewidget` (or double-click it).
-3. Approve the permissions (`speaker` and your configured radio stream domains).
+3. Approve the permissions (`speaker` and your configured radio stream/metadata domains).
 4. Add **Internet Radio** to your XENEON EDGE layout.
 
 ## Customizing Stations (`stations.json`)
@@ -64,22 +91,34 @@ Edit `stations.json` at the repository root:
 ```
 
 - Prefer **HTTPS MP3 (`audio/mpeg`)** streams for universal QtWebEngine codec support and **CORS-enabled** streams for real-time FFT visualization.
-- Drop custom SVG/PNG logos (`216x56` aspect ratio recommended) into `widget/resources/` and reference them in `stations.json`.
-- Re-run `.\build.ps1` and re-import `dist/xeneon-edge-radio.icuewidget` — allowed stream domains in `manifest.json` update automatically.
+- Drop custom SVG/PNG logos (`216x56` aspect ratio recommended) into `src/resources/` and reference them in `stations.json`.
+- Re-run `vp run package` (or `.\build.ps1`) and re-import `dist/xeneon-edge-radio.icuewidget` — allowed stream and metadata domains in `manifest.json` update automatically.
 
 ## Project Structure
 
 ```text
-├── stations.json                # Single source of truth for stations & stream URLs
-├── build.ps1                    # Syncs stations.json & packs dist/xeneon-edge-radio.icuewidget
-├── docs/                        # Widget preview screenshots for README
-├── widget/                      # Standalone iCUE widget source
-│   ├── manifest.json            # Widget metadata & auto-synced permissions
-│   ├── index.html               # Strict-XML header + widget markup
-│   ├── styles/style.css         # Dark neon-green theme & responsive layout
-│   ├── scripts/
-│   │   ├── stations-config.js   # Auto-generated from stations.json by build.ps1
-│   │   └── app.js               # Stream player, full-spectrum FFT equalizer & volume control
+├── stations.json                # Single source of truth for stations, streams & metadata URLs
+├── package.json                 # Vite+, TypeScript & Fallow scripts
+├── vite.config.ts               # Vite+ IIFE build, Oxlint & Oxfmt configuration
+├── tsconfig.json                # Strict TypeScript compiler configuration
+├── .fallowrc.json               # Fallow dead-code & architecture rules
+├── build.ps1                    # Convenience wrapper calling `vp run package`
+├── scripts/
+│   └── package-widget.mjs       # Validates strict-XML head, syncs permissions & builds .icuewidget ZIP
+├── src/
+│   ├── main.ts                  # Application entry point, DOM wiring & demo mode
+│   ├── player.ts                # Dual-element audio stream player with failover & state persistence
+│   ├── equalizer.ts             # Web Audio FFT visualizer with ghost trails & peak caps
+│   ├── metadata.ts              # Live Now Playing fetcher & parser with track caching
+│   ├── popover.ts               # Top-layer station menu positioning & accessibility
+│   ├── theme.ts                 # Corsair iCUE Appearance property synchronization
+│   ├── stations.ts              # Station list normalization & helpers
+│   ├── types.ts                 # Strict TypeScript domain & iCUE global types
+│   ├── styles/style.css         # Liquid Glass theme & responsive layout
+│   ├── template/
+│   │   ├── index.html           # Strict-XML iCUE header + widget markup
+│   │   └── manifest.json        # Widget metadata template (permissions auto-synced at build)
 │   └── resources/               # Widget icon & station logo SVGs
+├── docs/                        # Widget preview screenshots for README
 └── README.md
 ```
