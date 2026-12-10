@@ -16,11 +16,11 @@ A standalone, zero-dependency **Corsair iCUE widget (`.icuewidget`)** for the **
 ## Features
 
 - **100% Standalone (Zero Background Processes)** — Runs natively inside Corsair iCUE and plays audio directly through your active Windows playback device.
+- **Liquid Glass Dashboard Aesthetic & iCUE Appearance Settings** — Designed to match modern dark Liquid Glass iCUE widgets (`#16191d` / `#22262b` surfaces, `#5ddd32` / `#30d158` green accents, `#ff453a` danger red, `#ffffff` secondary text). Customize Background Color, Card Color, Accent Color, Liquid Glass toggle, and Equalizer Style directly in iCUE's widget settings panel.
 - **Seamless Station Logo Dropdown** — Tap the active station logo in the top-left corner directly to switch stations or turn the radio off. The station logo displays borderless when playing and framed cleanly when off.
-- **Live "Now Playing" Display** — Shows the currently playing song title and artist centered in the top bar (using station RDS/JSON APIs for RMF FM & Radio ZET, or direct ICY `StreamTitle` metadata for ESKA and any custom Icecast stream).
-- **Full-Spectrum Live Audio Equalizer (Web Audio FFT)** — Amplitude-colored spectrum bars transitioning from **green → yellow → orange → red → purple** as bar height rises, with subtle peak-matching glow, peak-hold caps, and smooth trailing ghost shadows.
+- **Live "Now Playing" Display** — Shows the currently playing song title and artist centered in the top bar (using official APIs for ESKA Olsztyn, RMF FM, and Radio ZET, with schedule caching for instant station switching and automatic ICY fallback for custom Icecast streams).
+- **Dual-Mode Live Audio Equalizer (Web Audio FFT)** — Choose between **Liquid Green** (translucent area-chart style green fill with a crisp bright top edge and trailing ghost shadow) or **Rainbow Spectrum** (green → yellow → orange → red → purple) right in iCUE settings.
 - **Configurable Streams (`stations.json`)** — Add, edit, or replace radio stations in a single JSON config file. Running `build.ps1` automatically syncs the widget bundle and `manifest.json` URL permissions.
-- **Clean Touch-Friendly Dark Neon UI** — Large desk-readable typography, unified `2px` borders and `14px` corners, color-synced volume indicator (green when active, red when muted/0%), and an error-only alert overlay.
 
 ## Quick Start
 

@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 216 56" width="216" height="56">
-  <rect x="0" y="0" width="216" height="56" fill="#111922" />
-  <circle cx="38" cy="28" r="14" fill="#18232e" stroke="#2dff8a" stroke-opacity="0.55" stroke-width="1.6" />
-  <path d="M32 33 A9 9 0 0 1 32 23 M44 23 A9 9 0 0 1 44 33" fill="none" stroke="#2dff8a" stroke-width="2.2" stroke-linecap="round" />
-  <circle cx="38" cy="28" r="3" fill="#2dff8a" />
-  <text x="68" y="35" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="800" fill="#e5f5ec" letter-spacing="2.2">RADIO</text>
+  <rect x="0" y="0" width="216" height="56" fill="#22262b" />
+  <circle cx="38" cy="28" r="14" fill="#16191d" stroke="#5ddd32" stroke-opacity="0.65" stroke-width="1.6" />
+  <path d="M32 33 A9 9 0 0 1 32 23 M44 23 A9 9 0 0 1 44 33" fill="none" stroke="#5ddd32" stroke-width="2.2" stroke-linecap="round" />
+  <circle cx="38" cy="28" r="3" fill="#5ddd32" />
+  <text x="68" y="35" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="800" fill="#5ddd32" letter-spacing="2.2">RADIO</text>
 </svg>

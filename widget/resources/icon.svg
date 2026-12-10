@@ -1,17 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#111920" />
-      <stop offset="100%" stop-color="#070a0d" />
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2a2f36" />
+      <stop offset="100%" stop-color="#16191d" />
     </linearGradient>
-    <linearGradient id="neon" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#4dff9b" />
-      <stop offset="100%" stop-color="#00d96b" />
+    <linearGradient id="accent" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0%" stop-color="#30d158" stop-opacity="0.35" />
+      <stop offset="100%" stop-color="#5ddd32" />
     </linearGradient>
   </defs>
-  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#bg)" stroke="#2dff8a" stroke-opacity="0.55" stroke-width="2" />
-  <rect x="15" y="34" width="5" height="14" rx="2.5" fill="url(#neon)" opacity="0.7" />
-  <rect x="24" y="22" width="5" height="26" rx="2.5" fill="url(#neon)" />
-  <rect x="33" y="16" width="5" height="32" rx="2.5" fill="url(#neon)" />
-  <rect x="42" y="27" width="5" height="21" rx="2.5" fill="url(#neon)" opacity="0.85" />
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#bg)" stroke="#ffffff" stroke-opacity="0.16" stroke-width="2" />
+  <rect x="15" y="34" width="5" height="14" rx="2.5" fill="url(#accent)" />
+  <rect x="24" y="22" width="5" height="26" rx="2.5" fill="url(#accent)" />
+  <rect x="33" y="16" width="5" height="32" rx="2.5" fill="url(#accent)" />
+  <rect x="42" y="27" width="5" height="21" rx="2.5" fill="url(#accent)" />
 </svg>

@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  const STORAGE_KEY = "xeneon_radio_v3_state";
+  const STORAGE_KEY = "xeneon_radio_v4_state";
 
   const OFF_STATION = {
     id: "off",
@@ -11,12 +11,12 @@
     streams: []
   };
 
-  // Spectrum color stops (low -> high): green -> yellow -> orange -> red -> purple
-  const EQ_STOPS = [
-    { pos: 0.00, r: 34,  g: 232, b: 130 }, // #22e882 Green
+  // Rainbow spectrum color stops (low -> high): green -> yellow -> orange -> red -> purple
+  const RAINBOW_STOPS = [
+    { pos: 0.00, r: 48,  g: 209, b: 88  }, // #30d158 Green
     { pos: 0.28, r: 245, g: 198, b: 36  }, // #f5c624 Yellow
     { pos: 0.54, r: 248, g: 140, b: 56  }, // #f88c38 Orange
-    { pos: 0.78, r: 235, g: 68,  b: 74  }, // #eb444a Red
+    { pos: 0.78, r: 255, g: 69,  b: 58  }, // #ff453a Red
     { pos: 1.00, r: 168, g: 85,  b: 247 }  // #a855f7 Purple
   ];
 
@@ -40,6 +40,7 @@
   const STATIONS = buildStationList();
 
   // DOM refs
+  const rootEl = document.documentElement;
   const audioCors = document.getElementById("radioAudio");
   const audioFallback = document.getElementById("radioAudioFallback");
   let activeAudio = audioCors;
@@ -69,7 +70,7 @@
   const volumeSlider = document.getElementById("volumeSlider");
   const volumeValue = document.getElementById("volumeValue");
 
-  // Playback state
+  // Playback & metadata state
   let activeStationId = "off";
   let lastPlayedStationId = STATIONS.length > 1 ? STATIONS[1].id : "off";
   let currentStreamIndex = 0;
@@ -78,9 +79,18 @@
   let needsUserTap = false;
   let isPlayingAudio = false;
   let corsEnabledForCurrent = true;
+
   let nowPlayingTimer = null;
+  let nowPlayingTickTimer = null;
   let nowPlayingAbort = null;
   let nowPlayingToken = 0;
+  const eskaScheduleCache = {}; // { [stationId]: { list: Array, fetchedAt: number } }
+  const lastTrackCache = {};    // { [stationId]: { title, artist, fetchedAt } }
+
+  // Theme state (configurable via iCUE Appearance settings)
+  let eqStyleMode = "Liquid Green";
+  let accentRgb = { r: 93, g: 221, b: 50 }; // #5ddd32
+  let greenRgb = { r: 48, g: 209, b: 88 };  // #30d158
 
   // Plugin volume state
   let volumePercent = 70;
@@ -98,7 +108,7 @@
 
   const supportsPopover = Object.prototype.hasOwnProperty.call(HTMLElement.prototype, "popover");
 
-  // ================= PERSISTENCE =================
+  // ================= PERSISTENCE & HELPERS =================
   function loadSavedState() {
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
@@ -133,11 +143,31 @@
     return STATIONS.find(function (s) { return s.id === id; }) || OFF_STATION;
   }
 
-  function sampleSpectrumRgb(level) {
+  function parseHexColor(hex, fallback) {
+    if (typeof hex !== "string") return fallback;
+    const clean = hex.trim().replace(/^#/, "");
+    if (/^[0-9a-fA-F]{6}$/.test(clean)) {
+      return {
+        r: parseInt(clean.slice(0, 2), 16),
+        g: parseInt(clean.slice(2, 4), 16),
+        b: parseInt(clean.slice(4, 6), 16)
+      };
+    }
+    if (/^[0-9a-fA-F]{3}$/.test(clean)) {
+      return {
+        r: parseInt(clean[0] + clean[0], 16),
+        g: parseInt(clean[1] + clean[1], 16),
+        b: parseInt(clean[2] + clean[2], 16)
+      };
+    }
+    return fallback;
+  }
+
+  function sampleRainbowRgb(level) {
     const t = clamp(level, 0, 1);
-    for (let i = 0; i < EQ_STOPS.length - 1; i++) {
-      const a = EQ_STOPS[i];
-      const b = EQ_STOPS[i + 1];
+    for (let i = 0; i < RAINBOW_STOPS.length - 1; i++) {
+      const a = RAINBOW_STOPS[i];
+      const b = RAINBOW_STOPS[i + 1];
       if (t >= a.pos && t <= b.pos) {
         const f = (t - a.pos) / (b.pos - a.pos || 1);
         return {
@@ -147,9 +177,57 @@
         };
       }
     }
-    const last = EQ_STOPS[EQ_STOPS.length - 1];
+    const last = RAINBOW_STOPS[RAINBOW_STOPS.length - 1];
     return { r: last.r, g: last.g, b: last.b };
   }
+
+  // ================= iCUE APPEARANCE SETTINGS =================
+  function readIcueGlobal(name) {
+    try {
+      if (typeof window[name] !== "undefined") return window[name];
+    } catch (_) {}
+    try {
+      if (name === "backgroundColor" && typeof backgroundColor !== "undefined") return backgroundColor;
+      if (name === "cardColor" && typeof cardColor !== "undefined") return cardColor;
+      if (name === "accentColor" && typeof accentColor !== "undefined") return accentColor;
+      if (name === "liquidGlass" && typeof liquidGlass !== "undefined") return liquidGlass;
+      if (name === "equalizerStyle" && typeof equalizerStyle !== "undefined") return equalizerStyle;
+    } catch (_) {}
+    return undefined;
+  }
+
+  function applyThemeFromICUE() {
+    const bg = readIcueGlobal("backgroundColor");
+    if (typeof bg === "string" && bg.trim()) {
+      rootEl.style.setProperty("--bg-base", bg.trim());
+    }
+
+    const card = readIcueGlobal("cardColor");
+    if (typeof card === "string" && card.trim()) {
+      rootEl.style.setProperty("--card-bg", card.trim());
+    }
+
+    const acc = readIcueGlobal("accentColor");
+    if (typeof acc === "string" && acc.trim()) {
+      rootEl.style.setProperty("--accent", acc.trim());
+      accentRgb = parseHexColor(acc, { r: 93, g: 221, b: 50 });
+    }
+
+    const glass = readIcueGlobal("liquidGlass");
+    if (typeof glass === "boolean") {
+      document.body.classList.toggle("liquid-glass", glass);
+    }
+
+    const eqMode = readIcueGlobal("equalizerStyle");
+    if (typeof eqMode === "string" && eqMode.trim()) {
+      eqStyleMode = eqMode.trim();
+    }
+  }
+
+  window.icueEvents = {
+    onICUEInitialized: applyThemeFromICUE,
+    onDataUpdated: applyThemeFromICUE
+  };
 
   // ================= NOW PLAYING METADATA =================
   const AD_PLACEHOLDER_RE = /^(reklama|reklamy|stop_ad_break|ad_break|advert|commercial|wiadomo[sś]ci|fakty|serwis|eska|rmf\s*fm|radio\s*zet)$/i;
@@ -157,7 +235,6 @@
   function formatDisplayText(raw) {
     const s = String(raw || "").replace(/\s+/g, " ").trim();
     if (!s) return "";
-    // Convert ALL-CAPS station RDS strings (e.g. "ALL OF MY LOVE") to clean Title Case
     const letters = s.replace(/[^a-zA-ZąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/g, "");
     if (letters.length >= 4 && letters === letters.toUpperCase()) {
       return s.toLowerCase().replace(/(^|[\s/(\-])([a-zA-Ząćęłńóśźż])/g, function (m, sep, ch) {
@@ -195,11 +272,65 @@
       clearInterval(nowPlayingTimer);
       nowPlayingTimer = null;
     }
+    if (nowPlayingTickTimer !== null) {
+      clearInterval(nowPlayingTickTimer);
+      nowPlayingTickTimer = null;
+    }
     if (nowPlayingAbort) {
       try { nowPlayingAbort.abort(); } catch (_) {}
       nowPlayingAbort = null;
     }
     renderNowPlaying("", "");
+  }
+
+  function pickCurrentEskaTrack(list) {
+    if (!Array.isArray(list) || list.length === 0) return null;
+    const now = Date.now();
+    let best = null;
+    let bestStart = -Infinity;
+
+    for (let i = 0; i < list.length; i++) {
+      const item = list[i];
+      if (!item || !item.name) continue;
+      const startMs = item.start_time ? Date.parse(item.start_time) : NaN;
+      const endMs = item.end_time ? Date.parse(item.end_time) : NaN;
+      if (!Number.isNaN(startMs) && startMs <= now + 5000) {
+        if (!Number.isNaN(endMs) && endMs < now - 20000) continue;
+        if (startMs > bestStart) {
+          bestStart = startMs;
+          best = item;
+        }
+      }
+    }
+
+    if (!best) {
+      // Fallback: pick earliest upcoming or most recent item if clocks slightly drift
+      best = list[list.length - 1];
+    }
+    if (!best) return null;
+
+    const artists = Array.isArray(best.artists)
+      ? best.artists.map(function (a) { return a && a.name ? String(a.name).trim() : ""; }).filter(Boolean).join(", ")
+      : "";
+    return { title: best.name || "", artist: artists };
+  }
+
+  async function fetchJsonWithFallback(primaryUrl, fallbackUrl, signal) {
+    const urls = [];
+    if (primaryUrl) urls.push(primaryUrl);
+    if (fallbackUrl) urls.push(fallbackUrl);
+
+    for (let i = 0; i < urls.length; i++) {
+      try {
+        const resp = await fetch(urls[i], { cache: "no-store", signal: signal });
+        if (resp.ok) {
+          return await resp.json();
+        }
+      } catch (_) {
+        // Try next URL (e.g. CORS fallback)
+      }
+    }
+    return null;
   }
 
   async function fetchIcyMetadata(streamUrl, signal) {
@@ -245,58 +376,6 @@
     return null;
   }
 
-  function pickCurrentEskaTrack(list) {
-    if (!Array.isArray(list) || list.length === 0) return null;
-    const now = Date.now();
-    let best = null;
-    let bestStart = -Infinity;
-
-    for (let i = 0; i < list.length; i++) {
-      const item = list[i];
-      if (!item || !item.name) continue;
-      const startMs = item.start_time ? Date.parse(item.start_time) : NaN;
-      const endMs = item.end_time ? Date.parse(item.end_time) : NaN;
-      if (!Number.isNaN(startMs) && startMs <= now + 5000) {
-        if (!Number.isNaN(endMs) && endMs < now - 15000) continue;
-        if (startMs > bestStart) {
-          bestStart = startMs;
-          best = item;
-        }
-      }
-    }
-
-    if (!best) {
-      best = list[list.length - 1];
-    }
-    if (!best) return null;
-
-    const artists = Array.isArray(best.artists)
-      ? best.artists.map(function (a) { return a && a.name ? String(a.name).trim() : ""; }).filter(Boolean).join(", ")
-      : "";
-    return { title: best.name || "", artist: artists };
-  }
-
-  async function fetchJsonWithFallback(primaryUrl, fallbackUrl, signal) {
-    const urls = [];
-    if (primaryUrl) urls.push(primaryUrl);
-    if (fallbackUrl) {
-      const sep = fallbackUrl.indexOf("?") >= 0 ? "&" : "?";
-      urls.push(fallbackUrl + sep + "_t=" + Math.floor(Date.now() / 15000));
-    }
-
-    for (let i = 0; i < urls.length; i++) {
-      try {
-        const resp = await fetch(urls[i], { cache: "no-store", signal: signal });
-        if (resp.ok) {
-          return await resp.json();
-        }
-      } catch (_) {
-        // Try next URL (e.g. CORS fallback)
-      }
-    }
-    return null;
-  }
-
   async function pollNowPlayingOnce(station, token) {
     if (!station || station.id === "off" || token !== nowPlayingToken) return;
     const cfg = station.nowPlaying || { type: "icy" };
@@ -306,14 +385,18 @@
     }
     const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
     nowPlayingAbort = ctrl;
-    const timeoutId = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (_) {} }, 6000) : null;
+    // Generous 12s timeout so slower CORS fallbacks (e.g. allorigins) complete reliably
+    const timeoutId = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (_) {} }, 12000) : null;
 
     try {
       let track = null;
 
       if (cfg.type === "eska" && (cfg.url || cfg.fallbackUrl)) {
         const list = await fetchJsonWithFallback(cfg.url, cfg.fallbackUrl, ctrl ? ctrl.signal : undefined);
-        track = pickCurrentEskaTrack(list);
+        if (Array.isArray(list) && list.length > 0) {
+          eskaScheduleCache[station.id] = { list: list, fetchedAt: Date.now() };
+          track = pickCurrentEskaTrack(list);
+        }
       } else if (cfg.type === "rmfon" && cfg.url) {
         const resp = await fetch(cfg.url, { cache: "no-store", signal: ctrl ? ctrl.signal : undefined });
         if (resp.ok) {
@@ -344,6 +427,7 @@
 
       if (token !== nowPlayingToken) return;
       if (track) {
+        lastTrackCache[station.id] = { title: track.title, artist: track.artist, fetchedAt: Date.now() };
         renderNowPlaying(track.title, track.artist);
       }
     } catch (_) {
@@ -358,10 +442,54 @@
     stopNowPlayingPolling();
     if (!station || station.id === "off") return;
     const token = nowPlayingToken;
+    const cfg = station.nowPlaying || { type: "icy" };
+
+    // Immediately show cached track if fresh so switching back and forth feels instant
+    if (cfg.type === "eska" && eskaScheduleCache[station.id]) {
+      const cached = eskaScheduleCache[station.id];
+      const instant = pickCurrentEskaTrack(cached.list);
+      if (instant) {
+        renderNowPlaying(instant.title, instant.artist);
+      }
+      // Advance locally every 5s against cached schedule (which covers ~10 minutes ahead)
+      nowPlayingTickTimer = setInterval(function () {
+        if (token !== nowPlayingToken) return;
+        const entry = eskaScheduleCache[station.id];
+        if (!entry) return;
+        const cur = pickCurrentEskaTrack(entry.list);
+        if (cur) renderNowPlaying(cur.title, cur.artist);
+      }, 5000);
+
+      // Refresh schedule from network if older than 45s, then every 60s
+      if (Date.now() - cached.fetchedAt > 45000) {
+        pollNowPlayingOnce(station, token);
+      }
+      nowPlayingTimer = setInterval(function () {
+        pollNowPlayingOnce(station, token);
+      }, 60000);
+      return;
+    }
+
+    if (lastTrackCache[station.id] && Date.now() - lastTrackCache[station.id].fetchedAt < 30000) {
+      const c = lastTrackCache[station.id];
+      renderNowPlaying(c.title, c.artist);
+    }
+
     pollNowPlayingOnce(station, token);
+    const intervalMs = cfg.type === "eska" ? 60000 : 15000;
     nowPlayingTimer = setInterval(function () {
       pollNowPlayingOnce(station, token);
-    }, 15000);
+    }, intervalMs);
+
+    if (cfg.type === "eska") {
+      nowPlayingTickTimer = setInterval(function () {
+        if (token !== nowPlayingToken) return;
+        const entry = eskaScheduleCache[station.id];
+        if (!entry) return;
+        const cur = pickCurrentEskaTrack(entry.list);
+        if (cur) renderNowPlaying(cur.title, cur.artist);
+      }, 5000);
+    }
   }
 
   // ================= ERROR DISPLAY (ERROR-ONLY) =================
@@ -377,7 +505,6 @@
 
   // ================= POPOVER MENU ALIGNMENT =================
   function positionMenuAtTrigger(trigger, menu) {
-    // Measure the untransformed .picker-wrap container so :hover translate / :active scale never shift alignment
     const anchorEl = trigger.parentElement || trigger;
     const rect = anchorEl.getBoundingClientRect();
     const maxLeft = Math.max(4, window.innerWidth - 350);
@@ -553,7 +680,7 @@
     });
   }
 
-  // ================= WEB AUDIO FULL-SPECTRUM EQUALIZER =================
+  // ================= WEB AUDIO EQUALIZER (LIQUID GREEN AREA-CHART + RAINBOW OPTION) =================
   function ensureAudioGraph() {
     if (audioCtx) {
       if (audioCtx.state === "suspended") {
@@ -605,7 +732,7 @@
     eqCtx.clearRect(0, 0, w, h);
 
     // Subtle dark horizontal grid lines
-    eqCtx.strokeStyle = "rgba(255, 255, 255, 0.05)";
+    eqCtx.strokeStyle = "rgba(255, 255, 255, 0.045)";
     eqCtx.lineWidth = 1;
     const gridLines = 4;
     for (let g = 1; g <= gridLines; g++) {
@@ -642,21 +769,39 @@
     const gap = Math.max(4, Math.floor(usableW * 0.012));
     const barW = Math.max(4, (usableW - gap * (barCount - 1)) / barCount);
 
-    // Full-spectrum vertical gradient starting from green: green -> yellow -> orange -> red -> purple
-    const barGrad = eqCtx.createLinearGradient(0, h - padBottom, 0, padTop);
-    barGrad.addColorStop(0.00, "rgba(34, 232, 130, 0.76)");
-    barGrad.addColorStop(0.28, "rgba(245, 198, 36, 0.76)");
-    barGrad.addColorStop(0.54, "rgba(248, 140, 56, 0.76)");
-    barGrad.addColorStop(0.78, "rgba(235, 68, 74, 0.78)");
-    barGrad.addColorStop(1.00, "rgba(168, 85, 247, 0.80)");
+    const isRainbow = eqStyleMode === "Rainbow Spectrum";
 
-    // Translucent trailing ghost shadow gradient ("afterimage" behind falling bars)
-    const trailGrad = eqCtx.createLinearGradient(0, h - padBottom, 0, padTop);
-    trailGrad.addColorStop(0.00, "rgba(34, 232, 130, 0.22)");
-    trailGrad.addColorStop(0.28, "rgba(245, 198, 36, 0.22)");
-    trailGrad.addColorStop(0.54, "rgba(248, 140, 56, 0.23)");
-    trailGrad.addColorStop(0.78, "rgba(235, 68, 74, 0.24)");
-    trailGrad.addColorStop(1.00, "rgba(168, 85, 247, 0.25)");
+    let barGrad;
+    let trailGrad;
+
+    if (isRainbow) {
+      barGrad = eqCtx.createLinearGradient(0, h - padBottom, 0, padTop);
+      barGrad.addColorStop(0.00, "rgba(48, 209, 88, 0.72)");
+      barGrad.addColorStop(0.28, "rgba(245, 198, 36, 0.74)");
+      barGrad.addColorStop(0.54, "rgba(248, 140, 56, 0.75)");
+      barGrad.addColorStop(0.78, "rgba(255, 69, 58, 0.76)");
+      barGrad.addColorStop(1.00, "rgba(168, 85, 247, 0.78)");
+
+      trailGrad = eqCtx.createLinearGradient(0, h - padBottom, 0, padTop);
+      trailGrad.addColorStop(0.00, "rgba(48, 209, 88, 0.20)");
+      trailGrad.addColorStop(0.28, "rgba(245, 198, 36, 0.20)");
+      trailGrad.addColorStop(0.54, "rgba(248, 140, 56, 0.21)");
+      trailGrad.addColorStop(0.78, "rgba(255, 69, 58, 0.22)");
+      trailGrad.addColorStop(1.00, "rgba(168, 85, 247, 0.23)");
+    } else {
+      // Liquid Green: stock/crypto area-chart style translucent fill (bright top line + soft fading green fill)
+      const gR = greenRgb.r, gG = greenRgb.g, gB = greenRgb.b;
+      const aR = accentRgb.r, aG = accentRgb.g, aB = accentRgb.b;
+
+      barGrad = eqCtx.createLinearGradient(0, h - padBottom, 0, padTop);
+      barGrad.addColorStop(0.00, "rgba(" + gR + ", " + gG + ", " + gB + ", 0.08)");
+      barGrad.addColorStop(0.55, "rgba(" + gR + ", " + gG + ", " + gB + ", 0.34)");
+      barGrad.addColorStop(1.00, "rgba(" + aR + ", " + aG + ", " + aB + ", 0.62)");
+
+      trailGrad = eqCtx.createLinearGradient(0, h - padBottom, 0, padTop);
+      trailGrad.addColorStop(0.00, "rgba(" + gR + ", " + gG + ", " + gB + ", 0.03)");
+      trailGrad.addColorStop(1.00, "rgba(" + aR + ", " + aG + ", " + aB + ", 0.18)");
+    }
 
     const t = (now || 0) * 0.001;
     const volScale = isMuted ? 0.06 : Math.max(0.2, volumePercent / 100);
@@ -693,12 +838,10 @@
         }
       }
 
-      // Snappy main bar attack & brisk decay so the trailing ghost shadow clearly separates
       const rise = reducedMotion ? 0.14 : 0.50;
       const fall = reducedMotion ? 0.08 : 0.28;
       barValues[i] += (target - barValues[i]) * (target > barValues[i] ? rise : fall);
 
-      // Ghost trail: immediately pushed up by the main bar, then glides slowly down when the bar falls
       if (barValues[i] >= trailValues[i]) {
         trailValues[i] = barValues[i];
       } else {
@@ -707,7 +850,6 @@
         trailValues[i] = Math.max(barValues[i], trailValues[i] * decayFactor - decayStep);
       }
 
-      // Thin peak-hold cap gliding slightly slower than the trail
       if (barValues[i] > peakValues[i]) {
         peakValues[i] = barValues[i];
       } else {
@@ -715,9 +857,9 @@
       }
 
       const x = padX + i * (barW + gap);
-      const r = Math.min(5, barW / 2);
+      const r = Math.min(4, barW / 2);
 
-      // 1. Draw subtle ghost shadow smear behind the main bar when falling
+      // 1. Subtle trailing ghost shadow behind falling bar
       if (trailValues[i] > barValues[i] + 0.008 && trailValues[i] > 0.04) {
         const trailH = Math.max(4, trailValues[i] * usableH);
         const trailY = h - padBottom - trailH;
@@ -726,29 +868,45 @@
         eqCtx.fill();
       }
 
-      // 2. Draw main live bar on top (covers the trail when rising back up)
+      // 2. Main live bar (translucent fill + crisp bright top line in Liquid Green mode)
       const barH = Math.max(4, barValues[i] * usableH);
       const y = h - padBottom - barH;
 
       eqCtx.save();
       if (barValues[i] > 0.04) {
-        const topRgb = sampleSpectrumRgb(barValues[i]);
-        eqCtx.shadowColor = "rgba(" + topRgb.r + ", " + topRgb.g + ", " + topRgb.b + ", 0.28)";
-        eqCtx.shadowBlur = 7;
+        if (isRainbow) {
+          const topRgb = sampleRainbowRgb(barValues[i]);
+          eqCtx.shadowColor = "rgba(" + topRgb.r + ", " + topRgb.g + ", " + topRgb.b + ", 0.24)";
+          eqCtx.shadowBlur = 6;
+        } else {
+          eqCtx.shadowColor = "rgba(" + greenRgb.r + ", " + greenRgb.g + ", " + greenRgb.b + ", 0.20)";
+          eqCtx.shadowBlur = 5;
+        }
         eqCtx.fillStyle = barGrad;
       } else {
-        eqCtx.fillStyle = "rgba(34, 232, 130, 0.14)";
+        eqCtx.fillStyle = "rgba(255, 255, 255, 0.08)";
       }
       drawRoundedRect(eqCtx, x, y, barW, barH, r);
       eqCtx.fill();
       eqCtx.restore();
 
-      // 3. Subtle peak cap colored to match its height on the spectrum scale
+      // In Liquid Green mode, draw a crisp bright top stroke on each active bar (like the stock chart line!)
+      if (!isRainbow && barValues[i] > 0.04) {
+        eqCtx.fillStyle = "rgba(" + accentRgb.r + ", " + accentRgb.g + ", " + accentRgb.b + ", 0.92)";
+        drawRoundedRect(eqCtx, x, y, barW, 2.5, 1.25);
+        eqCtx.fill();
+      }
+
+      // 3. Subtle floating peak cap
       if (peakValues[i] > 0.06) {
-        const peakRgb = sampleSpectrumRgb(peakValues[i]);
         const capY = h - padBottom - peakValues[i] * usableH - 4;
-        eqCtx.fillStyle = "rgba(" + peakRgb.r + ", " + peakRgb.g + ", " + peakRgb.b + ", 0.65)";
-        drawRoundedRect(eqCtx, x, Math.max(padTop, capY), barW, 2.5, 1.25);
+        if (isRainbow) {
+          const peakRgb = sampleRainbowRgb(peakValues[i]);
+          eqCtx.fillStyle = "rgba(" + peakRgb.r + ", " + peakRgb.g + ", " + peakRgb.b + ", 0.65)";
+        } else {
+          eqCtx.fillStyle = "rgba(" + accentRgb.r + ", " + accentRgb.g + ", " + accentRgb.b + ", 0.55)";
+        }
+        drawRoundedRect(eqCtx, x, Math.max(padTop, capY), barW, 2.2, 1.1);
         eqCtx.fill();
       }
     }
@@ -880,6 +1038,9 @@
     saveState();
     renderStationUI();
 
+    // Start Now Playing lookup immediately on station switch (shows cached title in 0ms if available!)
+    startNowPlayingPolling(station);
+
     playbackToken += 1;
     const token = playbackToken;
     applyVolumeUI();
@@ -895,7 +1056,6 @@
       needsUserTap = false;
       clearError();
       renderStationUI();
-      startNowPlayingPolling(findStationById(activeStationId));
     });
 
     el.addEventListener("pause", function () {
@@ -946,7 +1106,7 @@
 
   setupPopover(stationTrigger, stationMenu, renderStationUI);
 
-  // ================= OPTIONAL DEMO PREVIEW (?demo=playing | ?demo=menu) =================
+  // ================= OPTIONAL DEMO PREVIEW (?demo=playing | ?demo=menu | ?demo=off) =================
   function applyDemoModeIfRequested() {
     let params;
     try {
@@ -956,6 +1116,9 @@
     }
     const demo = params.get("demo");
     if (!demo) return;
+
+    const eqParam = params.get("eq");
+    if (eqParam) eqStyleMode = eqParam;
 
     const demoStation = params.get("station") || (STATIONS[1] ? STATIONS[1].id : "off");
     activeStationId = findStationById(demoStation).id;
@@ -970,7 +1133,6 @@
       renderNowPlaying("", "");
     }
 
-    // Seed realistic spectrum & trailing ghost shadow bars for static preview captures
     const count = clamp(Math.floor(eqStage.clientWidth / 24), 16, 40);
     barValues = new Array(count).fill(0);
     trailValues = new Array(count).fill(0);
@@ -1001,8 +1163,13 @@
 
   // ================= BOOT =================
   loadSavedState();
+  applyThemeFromICUE();
   applyVolumeUI();
   renderStationUI();
   applyDemoModeIfRequested();
   drawEqualizer(0);
+
+  if (typeof window.iCUE_initialized !== "undefined" && window.iCUE_initialized) {
+    applyThemeFromICUE();
+  }
 })();
