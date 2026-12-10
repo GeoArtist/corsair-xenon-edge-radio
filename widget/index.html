@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Radio Internetowe PL</title>
+  <link rel="icon" type="image/svg+xml" href="resources/icon.svg" />
+  <link rel="stylesheet" href="styles/style.css" />
+
+  <meta name="x-icue-property" content="icueStation" data-label="'Stacja radiowa'" data-type="combobox" data-values="['Wyłączone', 'ESKA Olsztyn', 'RMF FM', 'Radio ZET']" data-default="'Wyłączone'" />
+  <meta name="x-icue-property" content="icueVolume" data-label="'Głośność początkowa (%)'" data-type="slider" data-default="70" data-min="0" data-max="100" data-step="5" />
+
+  <script type="application/json" id="x-icue-groups">
+    [
+      {
+        "title": "Ustawienia Radia",
+        "properties": ["icueStation", "icueVolume"]
+      }
+    ]
+  </script>
+</head>
+<body>
+  <main class="widget" id="widgetRoot">
+    <header class="top-bar">
+      <!-- Station Logo Picker (trigger + top-layer popover menu) -->
+      <div class="picker-wrap">
+        <button
+          type="button"
+          class="logo-trigger"
+          id="stationTrigger"
+          popovertarget="stationMenu"
+          aria-haspopup="menu"
+          aria-expanded="false"
+          title="Kliknij logo, aby zmienić stację"
+        >
+          <img class="station-logo" id="activeLogoImg" src="resources/logo-off.svg" alt="Radio wyłączone" />
+          <svg class="chevron" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="6 9 12 15 18 9"></polyline>
+          </svg>
+        </button>
+
+        <div id="stationMenu" class="menu-popover station-popover" popover="auto">
+          <div class="menu-list" id="stationMenuList" focusgroup="menu nomemory" aria-labelledby="stationTrigger"></div>
+        </div>
+      </div>
+
+      <!-- Audio Output Device Picker -->
+      <div class="picker-wrap device-wrap">
+        <button
+          type="button"
+          class="device-trigger"
+          id="deviceTrigger"
+          popovertarget="deviceMenu"
+          aria-haspopup="menu"
+          aria-expanded="false"
+          title="Wybierz urządzenie wyjściowe audio"
+        >
+          <svg class="device-icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="4" y="2" width="16" height="20" rx="2"></rect>
+            <circle cx="12" cy="14" r="4"></circle>
+            <line x1="12" y1="6" x2="12.01" y2="6"></line>
+          </svg>
+          <span class="device-label" id="deviceLabel">Domyślne (Windows)</span>
+          <span class="sync-badge hidden" id="winSyncBadge" title="Zsynchronizowano z głośnością Windows">WIN</span>
+          <svg class="chevron" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="6 9 12 15 18 9"></polyline>
+          </svg>
+        </button>
+
+        <div id="deviceMenu" class="menu-popover device-popover" popover="auto">
+          <div class="menu-list" id="deviceMenuList" focusgroup="menu nomemory" aria-labelledby="deviceTrigger"></div>
+        </div>
+      </div>
+
+      <!-- Power Button -->
+      <button type="button" class="power-btn" id="powerBtn" aria-label="Włącz lub wyłącz radio" title="Włącz / Wyłącz radio">
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 2v10"></path>
+          <path d="M18.36 6.64a9 9 0 1 1-12.73 0"></path>
+        </svg>
+        <span id="powerLabel">WŁĄCZ</span>
+      </button>
+    </header>
+
+    <!-- Hero Real-Time Audio Equalizer -->
+    <section class="eq-stage" id="eqStage" aria-label="Wizualizer audio">
+      <canvas id="eqCanvas" class="eq-canvas"></canvas>
+
+      <!-- Error-only alert overlay (hidden unless an error occurs) -->
+      <div class="error-banner hidden" id="errorBanner" role="alert" aria-live="polite">
+        <svg class="error-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10"></circle>
+          <line x1="12" y1="8" x2="12" y2="12"></line>
+          <line x1="12" y1="16" x2="12.01" y2="16"></line>
+        </svg>
+        <span class="error-text" id="errorText"></span>
+      </div>
+    </section>
+
+    <!-- Bottom Volume Bar (synced with Windows device when bridge is active) -->
+    <section class="volume-bar">
+      <button type="button" class="mute-btn" id="muteBtn" aria-label="Wycisz lub odcisz" title="Wycisz / Odcisz">
+        <svg id="volIconOn" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+        </svg>
+        <svg id="volIconOff" class="hidden" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <line x1="23" y1="9" x2="17" y2="15"></line>
+          <line x1="17" y1="9" x2="23" y2="15"></line>
+        </svg>
+      </button>
+
+      <div class="slider-track-wrap">
+        <input type="range" id="volumeSlider" min="0" max="100" step="1" value="70" aria-label="Głośność" />
+      </div>
+
+      <span class="volume-value" id="volumeValue">70%</span>
+    </section>
+  </main>
+
+  <audio id="radioAudio" preload="none" crossorigin="anonymous"></audio>
+  <audio id="radioAudioFallback" preload="none"></audio>
+  <script src="scripts/app.js"></script>
+</body>
+</html>

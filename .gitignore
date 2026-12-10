@@ -1,0 +1,19 @@
+# OS & Editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*.tmp
+*.log
+
+# Local tooling / AI agent skills
+.agents/
+skills-lock.json
+node_modules/
+.env
+.env.local
+
+# Build output (rebuilt via .\build.ps1)
+dist/
