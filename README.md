@@ -120,5 +120,7 @@ Edit `stations.json` at the repository root:
 │   │   └── manifest.json        # Widget metadata template (permissions auto-synced at build)
 │   └── resources/               # Widget icon & station logo SVGs
 ├── docs/                        # Widget preview screenshots for README
+├── .specify/                    # GitHub Spec Kit constitution, templates & scripts
+├── specs/                       # Spec-Driven Development specs, plan, data model, contracts & tasks
 └── README.md
 ```

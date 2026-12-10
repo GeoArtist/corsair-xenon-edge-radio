@@ -14,11 +14,19 @@ export default defineConfig({
     },
   },
   lint: {
-    ignorePatterns: ['dist/**', 'docs/**'],
+    ignorePatterns: ['dist/**', 'docs/**', '.specify/**', 'specs/**'],
   },
   fmt: {
     semi: true,
     singleQuote: true,
-    ignorePatterns: ['dist/**', 'docs/**', 'stations.json', '*.md', 'src/template/index.html'],
+    ignorePatterns: [
+      'dist/**',
+      'docs/**',
+      '.specify/**',
+      'specs/**',
+      'stations.json',
+      '*.md',
+      'src/template/index.html',
+    ],
   },
 });
