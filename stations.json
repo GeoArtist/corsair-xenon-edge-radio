@@ -11,9 +11,8 @@
         "https://waw.ic.smcdn.pl/2110-1.mp3"
       ],
       "nowPlaying": {
-        "type": "eska",
-        "url": "https://www.eska.pl/api/mobile/station/2110/now_playing/",
-        "fallbackUrl": "https://api.allorigins.win/raw?url=https%3A%2F%2Fwww.eska.pl%2Fapi%2Fmobile%2Fstation%2F2110%2Fnow_playing%2F"
+        "type": "onlineradiobox",
+        "url": "https://scraper2.onlineradiobox.com/pl.radioeska"
       }
     },
     {

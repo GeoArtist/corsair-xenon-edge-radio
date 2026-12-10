@@ -2,8 +2,9 @@
   color-scheme: dark;
 
   /* Exact dashboard-matched tokens (configurable via iCUE Appearance settings) */
-  --bg-base: #16191d;
+  --bg-base: #000000;
   --card-bg: #22262b;
+  --card-surface: rgba(34, 38, 43, 0.4);
   --accent: #5ddd32;
   --green: #30d158;
   --orange: #ff9f2e;
@@ -14,20 +15,20 @@
   --white: #ffffff;
   --text-muted: rgba(255, 255, 255, 0.72);
 
-  /* Liquid Glass surface & rim tokens */
-  --glass-border: rgba(255, 255, 255, 0.15);
-  --glass-border-hover: color-mix(in oklab, var(--green) 58%, rgba(255, 255, 255, 0.25));
-  --glass-highlight: rgba(255, 255, 255, 0.22);
+  /* Refined dark Liquid Glass surface & rim tokens (matches crypto/stock cards) */
+  --glass-border: rgba(255, 255, 255, 0.11);
+  --glass-border-hover: color-mix(in oklab, var(--green) 58%, rgba(255, 255, 255, 0.22));
+  --glass-highlight: rgba(255, 255, 255, 0.11);
   --glass-sheen: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.12) 0%,
-    rgba(255, 255, 255, 0.03) 36%,
-    rgba(0, 0, 0, 0.14) 100%
+    rgba(255, 255, 255, 0.06) 0%,
+    rgba(255, 255, 255, 0.015) 36%,
+    rgba(0, 0, 0, 0.18) 100%
   );
   --glass-sheen-soft: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.09) 0%,
-    rgba(255, 255, 255, 0.02) 38%,
+    rgba(255, 255, 255, 0.035) 0%,
+    rgba(255, 255, 255, 0.008) 38%,
     rgba(0, 0, 0, 0.18) 100%
   );
 
@@ -82,8 +83,8 @@ body {
   display: flex;
   flex-direction: column;
   gap: clamp(9px, 2.2vmin, 14px);
-  background-color: var(--card-bg);
-  border: var(--border-width) solid rgba(255, 255, 255, 0.09);
+  background-color: var(--card-surface);
+  border: var(--border-width) solid rgba(255, 255, 255, 0.08);
   border-radius: var(--radius-outer);
   transition: background-color 180ms ease-out, border-color 180ms ease-out, box-shadow 180ms ease-out;
 }
@@ -419,15 +420,16 @@ body.liquid-glass .menu-popover {
   min-height: 84px;
   width: 100%;
   border-radius: var(--radius-lg);
-  border: var(--border-width) solid var(--glass-border);
-  background-color: var(--bg-base);
+  border: var(--border-width) solid rgba(255, 255, 255, 0.08);
+  background-color: rgba(0, 0, 0, 0.34);
   overflow: hidden;
   transition: border-color 160ms ease-out;
 }
 
 body.liquid-glass .eq-stage {
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.03) 0%, rgba(0, 0, 0, 0.25) 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 0 20px rgba(0, 0, 0, 0.45);
+  border-color: var(--glass-border);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.02) 0%, rgba(0, 0, 0, 0.22) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
 .eq-stage:hover {
@@ -478,15 +480,16 @@ body.liquid-glass .eq-stage {
   gap: clamp(12px, 2.2vw, 20px);
   padding: clamp(9px, 2.3vmin, 13px) clamp(14px, 2.6vw, 22px);
   border-radius: var(--radius-lg);
-  border: var(--border-width) solid var(--glass-border);
-  background-color: var(--bg-base);
+  border: var(--border-width) solid rgba(255, 255, 255, 0.08);
+  background-color: rgba(0, 0, 0, 0.34);
   flex-shrink: 0;
   transition: border-color 160ms ease-out, box-shadow 180ms ease-out;
 }
 
 body.liquid-glass .volume-bar {
+  border-color: var(--glass-border);
   background-image: var(--glass-sheen-soft);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
 }
 
 .volume-bar:hover,

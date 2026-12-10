@@ -204,6 +204,7 @@
     try {
       if (name === "backgroundColor" && typeof backgroundColor !== "undefined") return backgroundColor;
       if (name === "cardColor" && typeof cardColor !== "undefined") return cardColor;
+      if (name === "cardOpacity" && typeof cardOpacity !== "undefined") return cardOpacity;
       if (name === "accentColor" && typeof accentColor !== "undefined") return accentColor;
       if (name === "liquidGlass" && typeof liquidGlass !== "undefined") return liquidGlass;
       if (name === "equalizerStyle" && typeof equalizerStyle !== "undefined") return equalizerStyle;
@@ -237,11 +238,12 @@
   function applyThemeFromICUE() {
     const bgRaw = readIcueGlobal("backgroundColor");
     const cardRaw = readIcueGlobal("cardColor");
+    const cardOpRaw = readIcueGlobal("cardOpacity");
     const accRaw = readIcueGlobal("accentColor");
     const glassRaw = readIcueGlobal("liquidGlass");
     const eqRaw = readIcueGlobal("equalizerStyle");
 
-    const sig = [bgRaw, cardRaw, accRaw, glassRaw, eqRaw].map(String).join("|");
+    const sig = [bgRaw, cardRaw, cardOpRaw, accRaw, glassRaw, eqRaw].map(String).join("|");
     if (sig === lastThemeSig) return;
     lastThemeSig = sig;
 
@@ -252,10 +254,15 @@
       document.body.style.background = bg;
     }
 
-    const card = normalizeIcueColor(cardRaw);
-    if (card) {
-      rootEl.style.setProperty("--card-bg", card);
-    }
+    const cardHex = typeof cardRaw === "string" && cardRaw.trim() ? cardRaw.trim() : "#22262b";
+    const cardRgb = parseHexColor(cardHex.replace(/^#[0-9a-fA-F]{2}([0-9a-fA-F]{6})$/, "#$1"), { r: 34, g: 38, b: 43 });
+    const parsedOp = Number(cardOpRaw);
+    const opPct = Number.isFinite(parsedOp) ? clamp(parsedOp, 0, 100) : 40;
+    rootEl.style.setProperty("--card-bg", normalizeIcueColor(cardHex) || "#22262b");
+    rootEl.style.setProperty(
+      "--card-surface",
+      "rgba(" + cardRgb.r + ", " + cardRgb.g + ", " + cardRgb.b + ", " + (opPct / 100).toFixed(2) + ")"
+    );
 
     const acc = normalizeIcueColor(accRaw);
     if (acc) {
@@ -441,7 +448,28 @@
     try {
       let track = null;
 
-      if (cfg.type === "eska" && (cfg.url || cfg.fallbackUrl)) {
+      if (cfg.type === "onlineradiobox" && cfg.url) {
+        const resp = await fetch(cfg.url, { cache: "no-store", signal: ctrl ? ctrl.signal : undefined });
+        if (resp.ok) {
+          const data = await resp.json();
+          if (data && (data.iName || data.title)) {
+            if (data.iName) {
+              track = { title: data.iName, artist: data.iArtist || "" };
+            } else {
+              const rawTitle = String(data.title || "").trim();
+              const sepIdx = rawTitle.indexOf(" - ");
+              if (sepIdx > 0) {
+                track = {
+                  artist: rawTitle.slice(0, sepIdx).trim(),
+                  title: rawTitle.slice(sepIdx + 3).trim()
+                };
+              } else {
+                track = { title: rawTitle, artist: "" };
+              }
+            }
+          }
+        }
+      } else if (cfg.type === "eska" && (cfg.url || cfg.fallbackUrl)) {
         const list = await fetchJsonWithFallback(cfg.url, cfg.fallbackUrl, ctrl ? ctrl.signal : undefined);
         if (Array.isArray(list) && list.length > 0) {
           eskaScheduleCache[station.id] = { list: list, fetchedAt: Date.now() };
