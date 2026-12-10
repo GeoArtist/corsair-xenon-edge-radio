@@ -11,6 +11,7 @@ export default defineConfig({
       name: 'XeneonRadioWidget',
       formats: ['iife'],
       fileName: () => 'scripts/app.js',
+      cssFileName: 'styles/style',
     },
   },
   lint: {

@@ -1,0 +1,52 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  background: var(--bg-base);
+  color: var(--white);
+  text-shadow: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  padding: 5px;
+}
+
+.hidden {
+  display: none !important;
+}
+
+:where(button, input):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+@media (forced-colors: active) {
+  .widget,
+  .logo-trigger.is-off,
+  .power-btn,
+  .eq-stage,
+  .volume-bar,
+  .menu-popover,
+  .error-banner {
+    border: 2px solid CanvasText;
+    box-shadow: none;
+    background-image: none;
+  }
+
+  .menu-item.active,
+  .power-btn.is-on {
+    border-color: Highlight;
+    color: HighlightText;
+  }
+}

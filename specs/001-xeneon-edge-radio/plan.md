@@ -16,7 +16,7 @@ Deliver a 100% standalone, zero-runtime-dependency Corsair iCUE Dashboard LCD wi
 
 **Storage**: Browser `localStorage` (`xeneon_radio_v5_state`) for volume & last played station; in-memory `Map` (25 s TTL) for Now Playing track cache; static `stations.json` for station catalog
 
-**Testing**: Automated static & build verification gate (`vp run verify`: Oxfmt, Oxlint, `tsc --noEmit`, `fallow dead-code`, `fallow dupes --threshold 1`, Vite+ IIFE build, strict-XML head check, `.icuewidget` ZIP verification) + deterministic visual verification in headless Edge (`?demo=playing|menu|off`) + live hardware validation on Corsair XENEON EDGE
+**Testing**: Unit tests via `vp test run` (Vitest) covering pure theme parsers, metadata formatting/selection, station normalization, and equalizer physics; automated verification gate (`vp run verify`: Oxfmt, Oxlint, `tsc --noEmit`, `vp test run`, `fallow dead-code`, `fallow dupes --threshold 1`, Vite+ IIFE & Lightning CSS build, strict-XML head check, `.icuewidget` ZIP verification); deterministic headless Edge captures (`?demo=playing|menu|off`); live hardware validation on Corsair XENEON EDGE
 
 **Target Platform**: Windows — Corsair iCUE Dashboard LCD widget host (Chromium/QtWebEngine, `dashboard_lcd`, `file://` origin)
 
@@ -26,7 +26,7 @@ Deliver a 100% standalone, zero-runtime-dependency Corsair iCUE Dashboard LCD wi
 
 **Constraints**: No external background services/daemons; classic IIFE bundle only (ESM breaks on `file://` CORS in QtWebEngine); strict XML `<head>` in `index.html`; POSIX `/` ZIP archive entries; HTTPS MP3 streams for universal codec support
 
-**Scale/Scope**: 8 modular TypeScript source files (`src/*.ts`), 1 CSS stylesheet, 1 HTML template, 1 manifest template, 5 SVG assets, 1 packaging script, 3 default stations (extensible via `stations.json`)
+**Scale/Scope**: Modular TypeScript architecture under `src/` (`audio/`, `equalizer/`, `metadata/`, `theme/`, `ui/`, `utils/`), 7 modular native CSS stylesheets bundled via Lightning CSS, 4 unit test suites (`tests/`), 1 HTML template, 1 manifest template, 5 SVG assets, modular ZIP packager (`scripts/`), 3 default stations (extensible via `stations.json`)
 
 ## Constitution Check
 
@@ -72,22 +72,51 @@ specs/001-xeneon-edge-radio/
 ├── .fallowrc.json                   # Fallow dead-code, unused types/exports & dupes rules
 ├── build.ps1                        # PowerShell convenience wrapper calling `vp run package`
 ├── scripts/
-│   └── package-widget.mjs           # Strict-XML validator, permission sync & POSIX ZIP packager
+│   ├── package-widget.mjs           # Strict-XML validator, permission sync & widget packager
+│   └── lib/zip.mjs                  # Zero-dependency CRC32 & POSIX Deflate ZIP builder
 ├── src/
-│   ├── main.ts                      # App bootstrap, DOM wiring, volume persistence & demo mode
-│   ├── player.ts                    # Dual-<audio> stream player with CORS/URL failover
-│   ├── equalizer.ts                 # Web Audio FFT visualizer with ghost trails & peak caps
-│   ├── metadata.ts                  # Live Now Playing fetcher, parser, ad filter & 25 s cache
-│   ├── popover.ts                   # Native Popover API positioning & keyboard/click fallback
-│   ├── theme.ts                     # Corsair iCUE Appearance sync (events + 500 ms poll)
-│   ├── stations.ts                  # Station normalization, clamping & lookup helpers
+│   ├── main.ts                      # Slim composition root wiring controllers & views
+│   ├── demo.ts                      # Isolated ?demo= visual preview mode
+│   ├── storage.ts                   # PersistedState localStorage reader/writer
+│   ├── stations.ts                  # Station normalization & lookup
 │   ├── types.ts                     # Shared TypeScript interfaces & ambient iCUE globals
-│   ├── styles/
-│   │   └── style.css                # Liquid Glass dashboard styling & responsive typography
+│   ├── utils/math.ts                # Shared math helpers (clamp)
+│   ├── audio/player.ts              # Dual-<audio> stream player with CORS/URL failover
+│   ├── equalizer/
+│   │   ├── index.ts                 # AudioEqualizer facade with ResizeObserver
+│   │   ├── audio-graph.ts           # AudioContext + AnalyserNode + FFT bin sampling
+│   │   ├── physics.ts               # Pure bar/trail/peak physics & demo seeding
+│   │   └── renderer.ts              # Canvas 2D renderer with cached gradients & palettes
+│   ├── metadata/
+│   │   ├── index.ts                 # NowPlayingController (polling, tokens, 25 s cache)
+│   │   ├── providers.ts             # Strategy registry for metadata adapters
+│   │   └── text.ts                  # Title formatting, splitting & ad-placeholder filter
+│   ├── theme/
+│   │   ├── index.ts                 # ThemeController (iCUE events + 500 ms poll)
+│   │   └── parsers.ts               # Pure iCUE color/switch/combobox/card parsers
+│   ├── ui/
+│   │   ├── dom.ts                   # Typed DOM element registry
+│   │   ├── popover.ts               # Native Popover API positioning & keyboard fallback
+│   │   ├── station-menu.ts          # Station trigger & popover list view
+│   │   ├── now-playing-view.ts      # Now Playing track & error banner view
+│   │   └── volume-bar.ts            # Volume slider, mute toggle & readout view
+│   ├── styles/                      # Modular native CSS bundled by Vite+ Lightning CSS
+│   │   ├── main.css                 # @import entry point
+│   │   ├── tokens.css               # Design tokens & Liquid Glass variables
+│   │   ├── base.css                 # Reset, typography defaults & forced-colors
+│   │   ├── layout.css               # Widget card, top bar, equalizer stage & error banner
+│   │   ├── buttons.css              # Shared Liquid Glass buttons, logos & Now Playing
+│   │   ├── popover.css              # Top-layer popover transitions & menu items
+│   │   └── volume.css               # Volume bar, mute button & range slider
 │   ├── template/
 │   │   ├── index.html               # Strict-XML <head> + widget markup + x-icue-property tags
 │   │   └── manifest.json            # Widget metadata template (permissions auto-synced)
 │   └── resources/                   # Widget icon & station logo SVGs (icon, eska, rmf, zet, off)
+├── tests/                           # Unit tests run via `vp test run` (Vitest)
+│   ├── parsers.test.ts
+│   ├── metadata.test.ts
+│   ├── stations.test.ts
+│   └── equalizer-physics.test.ts
 ├── docs/
 │   ├── preview-playing.png          # Headless Edge 900x360@2x screenshot (playing)
 │   ├── preview-dropdown.png         # Headless Edge 900x360@2x screenshot (station popover)

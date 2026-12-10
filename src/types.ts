@@ -6,7 +6,7 @@ export interface RgbColor {
   b: number;
 }
 
-type NowPlayingType = 'onlineradiobox' | 'rmfon' | 'eurozet' | 'eska' | 'icy';
+export type NowPlayingType = 'onlineradiobox' | 'rmfon' | 'eurozet' | 'eska' | 'icy';
 
 interface NowPlayingConfig {
   type: NowPlayingType;

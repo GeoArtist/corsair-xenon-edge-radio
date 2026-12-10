@@ -116,10 +116,12 @@ description: "Complete reproducible task breakdown for the Corsair XENEON EDGE I
 
 **Purpose**: Deterministic visual regression captures, open-source documentation, and full automated verification gate.
 
-- [X] T026 Implement `?demo=playing|menu|off&station=<id>&eq=<style>` visual preview mode in `src/main.ts`
-- [X] T027 [P] Capture high-DPI (`900×360 @ 2x`) headless Edge preview screenshots (`preview-playing.png`, `preview-dropdown.png`, `preview-off.png`) in `docs/`
-- [X] T028 [P] Document Vite+, TypeScript, Fallow workflow, station customization, and project structure in `README.md`
-- [X] T029 Run full automated verification gate (`vp run verify` — Oxfmt, Oxlint, `tsc --noEmit`, `fallow dead-code`, `fallow dupes --threshold 1`, Vite+ IIFE build, `.icuewidget` packaging) and confirm 6/6 pass
+- [X] T026 Implement isolated `?demo=playing|menu|off&station=<id>&eq=<style>` visual preview mode in `src/demo.ts`
+- [X] T027 [P] Add unit tests for theme parsers, metadata formatting/selection, station normalization, and equalizer physics (`tests/*.test.ts`) and run via `vp test run`
+- [X] T028 [P] Modularize CSS into `src/styles/{main,tokens,base,layout,buttons,popover,volume}.css` bundled by Vite+ Lightning CSS and split ZIP generation into `scripts/lib/zip.mjs`
+- [X] T029 [P] Capture high-DPI (`900×360 @ 2x`) headless Edge preview screenshots (`preview-playing.png`, `preview-dropdown.png`, `preview-off.png`) in `docs/`
+- [X] T030 [P] Document Vite+, TypeScript, Vitest, Fallow workflow, modular architecture, and station customization in `README.md`
+- [X] T031 Run full automated verification gate (`vp run verify` — Oxfmt, Oxlint, `tsc --noEmit`, `vp test run`, `fallow dead-code`, `fallow dupes --threshold 1`, Vite+ IIFE & CSS build, `.icuewidget` packaging) and confirm 7/7 pass
 
 ---
 

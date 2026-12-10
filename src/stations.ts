@@ -9,10 +9,6 @@ const OFF_STATION: Station = {
   nowPlaying: { type: 'icy' },
 };
 
-export function clamp(value: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, value));
-}
-
 export function buildStationList(configured: StationConfigInput[] | undefined): Station[] {
   const source = Array.isArray(configured) ? configured : [];
   const normalized: Station[] = source

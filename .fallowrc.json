@@ -1,6 +1,6 @@
 {
   "$schema": "https://raw.githubusercontent.com/fallow-rs/fallow/main/schema.json",
-  "entry": ["scripts/package-widget.mjs", "vite.config.ts", "src/styles/style.css"],
+  "entry": ["scripts/package-widget.mjs", "vite.config.ts"],
   "ignorePatterns": ["dist/**", "src/template/**"],
   "rules": {
     "unused-files": "error",

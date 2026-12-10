@@ -11,9 +11,10 @@
     "lint": "vp lint",
     "fmt": "vp fmt",
     "typecheck": "tsc --noEmit",
+    "test": "vp test run",
     "fallow": "fallow --summary",
     "fallow:check": "fallow dead-code && fallow dupes --threshold 1",
-    "verify": "vp check && tsc --noEmit && fallow dead-code && fallow dupes --threshold 1 && vp run package"
+    "verify": "vp check && tsc --noEmit && vp test run && fallow dead-code && fallow dupes --threshold 1 && vp run package"
   },
   "devDependencies": {
     "@types/node": "^22.15.0",

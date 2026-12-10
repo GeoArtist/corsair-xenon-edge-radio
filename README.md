@@ -45,8 +45,9 @@ vp run verify
 This runs the full pipeline:
 1. `vp check` — formatting (**Oxfmt**) and linting (**Oxlint**)
 2. `tsc --noEmit` — strict **TypeScript** type checking
-3. `fallow dead-code` & `fallow dupes` — unused code, unused types/exports, circular dependency, and duplication checks (**Fallow**)
-4. `vp build` + `scripts/package-widget.mjs` — compiles `src/*.ts` into an iCUE-compatible IIFE bundle and packages `dist/xeneon-edge-radio.icuewidget`
+3. `vp test run` — unit tests (**Vitest** via Vite+)
+4. `fallow dead-code` & `fallow dupes` — unused code, unused types/exports, circular dependency, and duplication checks (**Fallow**)
+5. `vp build` + `scripts/package-widget.mjs` — bundles modular `src/` TypeScript (IIFE) and `src/styles/` CSS (Lightning CSS) and packages `dist/xeneon-edge-radio.icuewidget`
 
 You can also run individual commands:
 
@@ -54,6 +55,7 @@ You can also run individual commands:
 vp check              # Format & lint check (Oxfmt + Oxlint)
 vp check --fix        # Auto-format and auto-fix lint issues
 vp run typecheck      # Strict TypeScript check
+vp run test           # Run unit tests (vp test run)
 vp run fallow         # Full Fallow health, dead-code & duplication summary
 vp run package        # Build & package dist/xeneon-edge-radio.icuewidget
 .\build.ps1           # PowerShell shortcut for `vp run package`
@@ -104,21 +106,26 @@ Edit `stations.json` at the repository root:
 ├── .fallowrc.json               # Fallow dead-code & architecture rules
 ├── build.ps1                    # Convenience wrapper calling `vp run package`
 ├── scripts/
-│   └── package-widget.mjs       # Validates strict-XML head, syncs permissions & builds .icuewidget ZIP
+│   ├── package-widget.mjs       # Strict-XML validator, permission sync & widget packager
+│   └── lib/zip.mjs              # Zero-dependency CRC32 & POSIX Deflate ZIP builder
 ├── src/
-│   ├── main.ts                  # Application entry point, DOM wiring & demo mode
-│   ├── player.ts                # Dual-element audio stream player with failover & state persistence
-│   ├── equalizer.ts             # Web Audio FFT visualizer with ghost trails & peak caps
-│   ├── metadata.ts              # Live Now Playing fetcher & parser with track caching
-│   ├── popover.ts               # Top-layer station menu positioning & accessibility
-│   ├── theme.ts                 # Corsair iCUE Appearance property synchronization
-│   ├── stations.ts              # Station list normalization & helpers
-│   ├── types.ts                 # Strict TypeScript domain & iCUE global types
-│   ├── styles/style.css         # Liquid Glass theme & responsive layout
+│   ├── main.ts                  # Slim composition root wiring domain & UI controllers
+│   ├── demo.ts                  # Deterministic ?demo= visual preview mode
+│   ├── storage.ts               # PersistedState localStorage reader/writer
+│   ├── stations.ts              # Station list normalization & lookup
+│   ├── types.ts                 # Strict TypeScript domain & ambient iCUE global types
+│   ├── utils/math.ts            # Shared math utilities
+│   ├── audio/player.ts          # Dual-<audio> stream player with CORS & URL failover
+│   ├── equalizer/               # AudioFrequencyGraph, bar physics, cached-gradient renderer & facade
+│   ├── metadata/                # NowPlayingController, Strategy providers & text/ad filters
+│   ├── theme/                   # ThemeController & pure iCUE color/switch/combobox parsers
+│   ├── ui/                      # DOM lookup, Popover API, station menu, status & volume views
+│   ├── styles/                  # Modular native CSS (tokens, base, layout, buttons, popover, volume)
 │   ├── template/
 │   │   ├── index.html           # Strict-XML iCUE header + widget markup
 │   │   └── manifest.json        # Widget metadata template (permissions auto-synced at build)
 │   └── resources/               # Widget icon & station logo SVGs
+├── tests/                       # Unit tests for pure parsers, metadata, stations & EQ physics
 ├── docs/                        # Widget preview screenshots for README
 ├── .specify/                    # GitHub Spec Kit constitution, templates & scripts
 ├── specs/                       # Spec-Driven Development specs, plan, data model, contracts & tasks

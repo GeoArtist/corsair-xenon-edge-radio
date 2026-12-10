@@ -1,4 +1,4 @@
-import type { Station } from './types';
+import type { Station } from '../types';
 
 interface PlayerCallbacks {
   onBeforeCorsPlay: () => void;
@@ -7,6 +7,8 @@ interface PlayerCallbacks {
   onAutoplayBlocked: () => void;
   onError: (message: string) => void;
 }
+
+const CONNECT_TIMEOUT_MS = 8000;
 
 export class RadioPlayer {
   private activeAudio: HTMLAudioElement;
@@ -69,13 +71,11 @@ export class RadioPlayer {
       if (el !== this.activeAudio || !this.activeStation) return;
       this.clearConnectTimeout();
       this.playing = true;
-      const url = this.getCurrentStreamUrl() ?? '';
-      this.callbacks.onPlaying(this.activeStation, url);
+      this.callbacks.onPlaying(this.activeStation, this.getCurrentStreamUrl() ?? '');
     });
 
     el.addEventListener('pause', () => {
-      if (el !== this.activeAudio) return;
-      if (!this.activeStation) {
+      if (el === this.activeAudio && !this.activeStation) {
         this.playing = false;
       }
     });
@@ -110,7 +110,6 @@ export class RadioPlayer {
   private failover(station: Station, failedIndex: number, token: number, wasCors: boolean): void {
     if (token !== this.playbackToken || failedIndex !== this.currentStreamIndex) return;
     this.clearConnectTimeout();
-
     if (wasCors) {
       this.tryStreamUrl(station, failedIndex, token, false);
       return;
@@ -153,20 +152,29 @@ export class RadioPlayer {
       if (this.activeAudio.readyState < 2 || this.activeAudio.paused) {
         this.failover(station, streamIndex, token, useCors);
       }
-    }, 8000);
+    }, CONNECT_TIMEOUT_MS);
 
-    const playPromise = this.activeAudio.play();
-    void playPromise.catch((err: unknown) => {
-      if (token !== this.playbackToken) return;
-      const errName = err instanceof DOMException ? err.name : '';
-      if (errName === 'AbortError') return;
-      this.clearConnectTimeout();
-      if (errName === 'NotAllowedError') {
-        this.playing = false;
-        this.callbacks.onAutoplayBlocked();
-        return;
-      }
-      this.failover(station, streamIndex, token, useCors);
+    void this.activeAudio.play().catch((err: unknown) => {
+      this.handlePlayError(err, station, streamIndex, token, useCors);
     });
+  }
+
+  private handlePlayError(
+    err: unknown,
+    station: Station,
+    streamIndex: number,
+    token: number,
+    useCors: boolean,
+  ): void {
+    if (token !== this.playbackToken) return;
+    const errName = err instanceof DOMException ? err.name : '';
+    if (errName === 'AbortError') return;
+    this.clearConnectTimeout();
+    if (errName === 'NotAllowedError') {
+      this.playing = false;
+      this.callbacks.onAutoplayBlocked();
+      return;
+    }
+    this.failover(station, streamIndex, token, useCors);
   }
 }
