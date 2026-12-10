@@ -2,8 +2,8 @@
     "author":  "Xeneon Edge Radio",
     "id":  "com.local.xeneonradio",
     "name":  "Internet Radio",
-    "description":  "Modern internet radio player for Corsair XENEON EDGE with a full-spectrum live FFT equalizer, seamless station logo switcher, and bidirectional Windows audio device \u0026 volume sync.",
-    "version":  "3.0.0",
+    "description":  "Standalone internet radio player for Corsair XENEON EDGE with a full-spectrum live FFT equalizer, seamless station logo switcher, and built-in volume control.",
+    "version":  "3.1.0",
     "preview_icon":  "resources/icon.svg",
     "min_framework_version":  "1.0.0",
     "os":  [
@@ -23,16 +23,6 @@
     "permissions":  [
                         {
                             "type":  "speaker"
-                        },
-                        {
-                            "type":  "url",
-                            "domain":  "127.0.0.1",
-                            "port":  47821
-                        },
-                        {
-                            "type":  "url",
-                            "domain":  "localhost",
-                            "port":  47821
                         },
                         {
                             "type":  "url",

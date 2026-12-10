@@ -54,9 +54,7 @@ foreach ($st in $config.stations) {
 
 $manifest = Get-Content -Raw -Encoding UTF8 $manifestFile | ConvertFrom-Json
 $newPerms = @(
-    [PSCustomObject]@{ type = 'speaker' },
-    [PSCustomObject]@{ type = 'url'; domain = '127.0.0.1'; port = 47821 },
-    [PSCustomObject]@{ type = 'url'; domain = 'localhost'; port = 47821 }
+    [PSCustomObject]@{ type = 'speaker' }
 )
 foreach ($d in $domains) {
     $newPerms += [PSCustomObject]@{ type = 'url'; domain = $d }

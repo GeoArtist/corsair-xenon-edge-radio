@@ -1,10 +1,6 @@
 (function () {
   "use strict";
 
-  const BRIDGE_ENDPOINTS = [
-    "http://127.0.0.1:47821",
-    "http://localhost:47821"
-  ];
   const STORAGE_KEY = "xeneon_radio_v3_state";
 
   const OFF_STATION = {
@@ -53,12 +49,6 @@
   const stationMenu = document.getElementById("stationMenu");
   const stationMenuList = document.getElementById("stationMenuList");
 
-  const deviceTrigger = document.getElementById("deviceTrigger");
-  const deviceLabel = document.getElementById("deviceLabel");
-  const winSyncBadge = document.getElementById("winSyncBadge");
-  const deviceMenu = document.getElementById("deviceMenu");
-  const deviceMenuList = document.getElementById("deviceMenuList");
-
   const powerBtn = document.getElementById("powerBtn");
   const powerLabel = document.getElementById("powerLabel");
 
@@ -85,17 +75,9 @@
   let isPlayingAudio = false;
   let corsEnabledForCurrent = true;
 
-  // Volume & Windows Bridge state
+  // Plugin volume state
   let volumePercent = 70;
   let isMuted = false;
-  let activeBridgeUrl = null;
-  let bridgeAvailable = false;
-  let winDevices = [];
-  let activeWinDeviceId = null;
-  let isDraggingSlider = false;
-  let lastLocalVolumeWriteAt = 0;
-  let lastLocalDeviceSwitchAt = 0;
-  let bridgeVolumeTimer = null;
 
   // Web Audio Equalizer state
   let audioCtx = null;
@@ -173,7 +155,7 @@
     errorBanner.classList.add("hidden");
   }
 
-  // ================= POPOVER MENUS + FALLBACKS =================
+  // ================= POPOVER MENU + FALLBACKS =================
   function positionMenuFallback(trigger, menu) {
     if (supportsAnchor) return;
     const rect = trigger.getBoundingClientRect();
@@ -208,13 +190,13 @@
       trigger.addEventListener("click", function (ev) {
         ev.stopPropagation();
         const opening = !menu.classList.contains("is-open");
-        closePopover(stationMenu, stationTrigger);
-        closePopover(deviceMenu, deviceTrigger);
         if (opening) {
           if (onBeforeOpen) onBeforeOpen();
           positionMenuFallback(trigger, menu);
           menu.classList.add("is-open");
           trigger.setAttribute("aria-expanded", "true");
+        } else {
+          closePopover(menu, trigger);
         }
       });
       document.addEventListener("click", function (ev) {
@@ -328,7 +310,7 @@
     }
   }
 
-  // ================= WINDOWS AUDIO BRIDGE & VOLUME SYNC =================
+  // ================= PLUGIN VOLUME =================
   function applyVolumeUI() {
     const shown = isMuted ? 0 : volumePercent;
     volumeSlider.value = String(volumePercent);
@@ -340,208 +322,10 @@
     volIconOff.classList.toggle("hidden", !mutedVisual);
     muteBtn.classList.toggle("is-muted", mutedVisual);
 
-    // When synced with Windows Core Audio, let Windows control output gain & mute (no double attenuation)
     [audioCors, audioFallback].forEach(function (el) {
-      if (bridgeAvailable) {
-        el.volume = 1.0;
-        el.muted = false;
-      } else {
-        el.volume = isMuted ? 0 : volumePercent / 100;
-        el.muted = isMuted;
-      }
+      el.volume = isMuted ? 0 : volumePercent / 100;
+      el.muted = isMuted;
     });
-  }
-
-  async function bridgeFetch(path, options) {
-    const candidates = activeBridgeUrl
-      ? [activeBridgeUrl].concat(BRIDGE_ENDPOINTS.filter(function (u) { return u !== activeBridgeUrl; }))
-      : BRIDGE_ENDPOINTS;
-
-    let lastErr = null;
-    for (let i = 0; i < candidates.length; i++) {
-      const base = candidates[i];
-      try {
-        const resp = await fetch(base + path, options || { cache: "no-store" });
-        if (!resp.ok) throw new Error("HTTP " + resp.status);
-        const data = await resp.json();
-        activeBridgeUrl = base;
-        return data;
-      } catch (err) {
-        lastErr = err;
-      }
-    }
-    throw lastErr || new Error("Bridge unreachable");
-  }
-
-  function setBridgeStatus(online) {
-    if (bridgeAvailable === online) return;
-    bridgeAvailable = online;
-    winSyncBadge.classList.toggle("hidden", !online);
-    if (!online) {
-      deviceLabel.textContent = "Windows Audio (Bridge Off)";
-      activeWinDeviceId = null;
-    }
-    applyVolumeUI();
-    renderDeviceUI();
-  }
-
-  function pushVolumeToBridge(immediate) {
-    if (!bridgeAvailable) return;
-    lastLocalVolumeWriteAt = Date.now();
-
-    const send = function () {
-      const payload = {
-        deviceId: activeWinDeviceId || "default",
-        volume: volumePercent,
-        muted: isMuted
-      };
-      bridgeFetch("/volume", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      }).catch(function () {
-        setBridgeStatus(false);
-      });
-    };
-
-    if (immediate) {
-      if (bridgeVolumeTimer) {
-        clearTimeout(bridgeVolumeTimer);
-        bridgeVolumeTimer = null;
-      }
-      send();
-      return;
-    }
-
-    if (bridgeVolumeTimer) return;
-    bridgeVolumeTimer = setTimeout(function () {
-      bridgeVolumeTimer = null;
-      send();
-    }, 50);
-  }
-
-  async function switchWindowsDefaultDevice(device) {
-    if (!bridgeAvailable || !device || !device.id) return;
-    lastLocalDeviceSwitchAt = Date.now();
-    activeWinDeviceId = device.id;
-    deviceLabel.textContent = device.name;
-    if (typeof device.volume === "number") {
-      volumePercent = clamp(Math.round(device.volume), 0, 100);
-    }
-    if (typeof device.muted === "boolean") {
-      isMuted = device.muted;
-    }
-    applyVolumeUI();
-    clearError();
-
-    try {
-      const res = await bridgeFetch("/default-device", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ deviceId: device.id })
-      });
-      if (res && Array.isArray(res.devices)) {
-        winDevices = res.devices;
-      }
-      // Re-bind web audio sinks to "" (system default) so QtWebEngine follows the newly active Windows device
-      if (typeof audioCors.setSinkId === "function") {
-        audioCors.setSinkId("").catch(function () {});
-      }
-      if (typeof audioFallback.setSinkId === "function") {
-        audioFallback.setSinkId("").catch(function () {});
-      }
-      if (audioCtx && typeof audioCtx.setSinkId === "function") {
-        audioCtx.setSinkId("").catch(function () {});
-      }
-      renderDeviceUI();
-    } catch (err) {
-      showError("Failed to switch Windows audio device: " + (err && err.message ? err.message : "bridge error"));
-    }
-  }
-
-  async function pollWindowsBridge() {
-    try {
-      const data = await bridgeFetch("/devices", { cache: "no-store" });
-      if (!data || !data.ok || !Array.isArray(data.devices)) throw new Error("Invalid payload");
-
-      winDevices = data.devices;
-      setBridgeStatus(true);
-
-      const recentlySwitched = Date.now() - lastLocalDeviceSwitchAt < 900;
-      const defaultDev = winDevices.find(function (d) { return d.isDefault; }) || winDevices[0];
-
-      let activeDev = defaultDev;
-      if (recentlySwitched && activeWinDeviceId) {
-        const pending = winDevices.find(function (d) { return d.id === activeWinDeviceId; });
-        if (pending) activeDev = pending;
-      }
-
-      if (activeDev) {
-        activeWinDeviceId = activeDev.id;
-        deviceLabel.textContent = activeDev.name;
-
-        const recentlyWritten = Date.now() - lastLocalVolumeWriteAt < 750;
-        if (!isDraggingSlider && !recentlyWritten) {
-          let changed = false;
-          if (typeof activeDev.volume === "number" && activeDev.volume !== volumePercent) {
-            volumePercent = clamp(Math.round(activeDev.volume), 0, 100);
-            changed = true;
-          }
-          if (typeof activeDev.muted === "boolean" && activeDev.muted !== isMuted) {
-            isMuted = activeDev.muted;
-            changed = true;
-          }
-          if (changed) {
-            applyVolumeUI();
-          }
-        }
-      }
-
-      const menuOpen = (supportsPopover && deviceMenu.matches(":popover-open")) || deviceMenu.classList.contains("is-open");
-      if (menuOpen) {
-        renderDeviceUI();
-      }
-    } catch (_) {
-      setBridgeStatus(false);
-    }
-  }
-
-  function renderDeviceUI() {
-    deviceMenuList.innerHTML = "";
-
-    if (bridgeAvailable && winDevices.length > 0) {
-      winDevices.forEach(function (dev) {
-        const isActive = dev.id === activeWinDeviceId || (!activeWinDeviceId && dev.isDefault);
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "menu-item" + (isActive ? " active" : "");
-        if (!("focusGroup" in HTMLElement.prototype)) btn.setAttribute("role", "menuitem");
-
-        const nameEl = document.createElement("span");
-        nameEl.className = "menu-item-name";
-        nameEl.textContent = dev.name;
-
-        const metaEl = document.createElement("span");
-        metaEl.className = "menu-item-meta";
-        metaEl.textContent = dev.muted ? "MUTE" : dev.volume + "%";
-
-        btn.appendChild(nameEl);
-        btn.appendChild(metaEl);
-
-        btn.addEventListener("click", function () {
-          closePopover(deviceMenu, deviceTrigger);
-          switchWindowsDefaultDevice(dev);
-        });
-
-        deviceMenuList.appendChild(btn);
-      });
-      return;
-    }
-
-    const hint = document.createElement("div");
-    hint.className = "menu-hint";
-    hint.textContent = "Windows Audio Bridge is not running. Start companion\\start-audio-bridge.bat (or install-autostart.ps1) to list Windows playback devices and sync Windows volume.";
-    deviceMenuList.appendChild(hint);
   }
 
   // ================= WEB AUDIO FULL-SPECTRUM EQUALIZER =================
@@ -875,7 +659,6 @@
   // ================= EVENT HANDLERS =================
   powerBtn.addEventListener("click", function () {
     closePopover(stationMenu, stationTrigger);
-    closePopover(deviceMenu, deviceTrigger);
     if (activeStationId === "off") {
       if (lastPlayedStationId !== "off") {
         selectStation(lastPlayedStationId, true);
@@ -889,17 +672,6 @@
     }
   });
 
-  volumeSlider.addEventListener("pointerdown", function () {
-    isDraggingSlider = true;
-  });
-
-  window.addEventListener("pointerup", function () {
-    if (isDraggingSlider) {
-      isDraggingSlider = false;
-      pushVolumeToBridge(true);
-    }
-  });
-
   volumeSlider.addEventListener("input", function () {
     volumePercent = clamp(Number(volumeSlider.value), 0, 100);
     if (volumePercent > 0 && isMuted) {
@@ -907,31 +679,18 @@
     }
     applyVolumeUI();
     saveState();
-    pushVolumeToBridge(false);
-  });
-
-  volumeSlider.addEventListener("change", function () {
-    isDraggingSlider = false;
-    pushVolumeToBridge(true);
   });
 
   muteBtn.addEventListener("click", function () {
     isMuted = !isMuted;
     applyVolumeUI();
-    pushVolumeToBridge(true);
   });
 
   setupPopover(stationTrigger, stationMenu, renderStationUI);
-  setupPopover(deviceTrigger, deviceMenu, function () {
-    pollWindowsBridge().then(renderDeviceUI);
-  });
 
   // ================= BOOT =================
   loadSavedState();
   applyVolumeUI();
   renderStationUI();
-  renderDeviceUI();
-  pollWindowsBridge();
-  setInterval(pollWindowsBridge, 600);
   drawEqualizer(0);
 })();

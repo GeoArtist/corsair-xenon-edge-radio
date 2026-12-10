@@ -73,7 +73,8 @@ body {
 .top-bar {
   display: flex;
   align-items: center;
-  gap: clamp(10px, 2vw, 18px);
+  justify-content: space-between;
+  gap: clamp(12px, 2.4vw, 20px);
   flex-shrink: 0;
 }
 
@@ -81,11 +82,6 @@ body {
   position: relative;
   display: flex;
   align-items: center;
-}
-
-.device-wrap {
-  flex: 1;
-  min-width: 0;
 }
 
 /* Single Seamless Station Logo Dropdown Trigger (no chevron, no double border) */
@@ -125,87 +121,13 @@ body {
   border-radius: 12px;
 }
 
-/* Audio Device Selector */
-.device-trigger {
-  width: 100%;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: clamp(10px, 2.6vmin, 16px) clamp(14px, 2.5vw, 20px);
-  border-radius: var(--radius-lg);
-  border: 1.5px solid var(--border-subtle);
-  background: var(--surface);
-  color: var(--text-primary);
-  font-size: clamp(17px, 4.2vmin, 23px);
-  font-weight: 600;
-  cursor: pointer;
-  text-align: left;
-  transition:
-    border-color 160ms ease-out,
-    background-color 160ms ease-out,
-    box-shadow 180ms ease-out,
-    scale 120ms ease-out;
-}
-
-.device-trigger:hover {
-  background: var(--surface-hover);
-  border-color: var(--neon-border-strong);
-  box-shadow: 0 0 8px var(--neon-glow);
-}
-
-.device-trigger:active {
-  scale: 0.985;
-}
-
-.device-trigger[aria-expanded="true"] {
-  border-color: var(--neon-border-strong);
-  box-shadow: 0 0 10px var(--neon-glow);
-}
-
-.device-icon {
-  color: var(--neon);
-  flex-shrink: 0;
-}
-
-.device-label {
-  flex: 1;
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.sync-badge {
-  padding: 3px 9px;
-  border-radius: 999px;
-  border: 1px solid var(--neon-border-strong);
-  background: var(--neon-soft);
-  color: var(--neon-bright);
-  font-size: clamp(12px, 2.8vmin, 15px);
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  flex-shrink: 0;
-}
-
-.chevron {
-  color: var(--text-secondary);
-  flex-shrink: 0;
-  transition: transform 180ms ease-out, color 160ms ease-out;
-}
-
-[aria-expanded="true"] .chevron {
-  transform: rotate(180deg);
-  color: var(--neon);
-}
-
 /* Power Button */
 .power-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
-  padding: clamp(12px, 3vmin, 18px) clamp(18px, 3.2vw, 28px);
+  padding: clamp(12px, 3vmin, 18px) clamp(20px, 3.4vw, 30px);
   border-radius: 999px;
   border: 1.5px solid var(--neon-border);
   background: var(--surface-elevated);
@@ -248,7 +170,7 @@ body {
   box-shadow: 0 0 10px rgba(255, 77, 94, 0.22);
 }
 
-/* ================= TOP-LAYER POPOVER MENUS ================= */
+/* ================= TOP-LAYER POPOVER MENU ================= */
 .menu-popover {
   margin: 0;
   padding: 8px;
@@ -257,8 +179,8 @@ body {
   background: #0e151e;
   color: var(--text-primary);
   box-shadow: 0 14px 34px rgba(0, 0, 0, 0.72), 0 0 10px var(--neon-glow);
-  min-width: 260px;
-  max-width: min(540px, calc(100vw - 24px));
+  min-width: 280px;
+  max-width: min(460px, calc(100vw - 24px));
   max-height: calc(100vh - 32px);
   overflow-y: auto;
   inset: auto;
@@ -394,16 +316,6 @@ body {
   border: none;
   border-top: 1px solid rgba(255, 255, 255, 0.1);
   margin: 4px 2px;
-}
-
-.menu-hint {
-  padding: 10px 14px;
-  border-radius: var(--radius-md);
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px dashed var(--border-subtle);
-  color: var(--text-secondary);
-  font-size: clamp(14px, 3.2vmin, 17px);
-  line-height: 1.35;
 }
 
 /* ================= HERO EQUALIZER STAGE ================= */
@@ -573,7 +485,6 @@ body {
 @media (forced-colors: active) {
   .widget,
   .logo-trigger,
-  .device-trigger,
   .power-btn,
   .eq-stage,
   .volume-bar,

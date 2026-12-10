@@ -29,34 +29,6 @@
         </div>
       </div>
 
-      <!-- Windows Audio Output Device Picker -->
-      <div class="picker-wrap device-wrap">
-        <button
-          type="button"
-          class="device-trigger"
-          id="deviceTrigger"
-          popovertarget="deviceMenu"
-          aria-haspopup="menu"
-          aria-expanded="false"
-          title="Select active Windows audio output device"
-        >
-          <svg class="device-icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="4" y="2" width="16" height="20" rx="2"></rect>
-            <circle cx="12" cy="14" r="4"></circle>
-            <line x1="12" y1="6" x2="12.01" y2="6"></line>
-          </svg>
-          <span class="device-label" id="deviceLabel">Windows Audio (Bridge Off)</span>
-          <span class="sync-badge hidden" id="winSyncBadge" title="Synchronized with active Windows audio device">WIN</span>
-          <svg class="chevron" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polyline points="6 9 12 15 18 9"></polyline>
-          </svg>
-        </button>
-
-        <div id="deviceMenu" class="menu-popover device-popover" popover="auto">
-          <div class="menu-list" id="deviceMenuList" focusgroup="menu nomemory" aria-labelledby="deviceTrigger"></div>
-        </div>
-      </div>
-
       <!-- Power Button -->
       <button type="button" class="power-btn" id="powerBtn" aria-label="Toggle radio power" title="Turn radio on or off">
         <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -82,7 +54,7 @@
       </div>
     </section>
 
-    <!-- Bottom Volume Bar (synced bidirectionally with active Windows audio device) -->
+    <!-- Bottom Plugin Volume Bar (plays through active Windows output device) -->
     <section class="volume-bar">
       <button type="button" class="mute-btn" id="muteBtn" aria-label="Mute or unmute" title="Mute / Unmute">
         <svg id="volIconOn" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
