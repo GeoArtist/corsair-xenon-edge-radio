@@ -4,53 +4,37 @@
   const BRIDGE_URL = "http://127.0.0.1:47821";
   const STORAGE_KEY = "xeneon_radio_v2_state";
 
-  const STATIONS = [
-    {
-      id: "off",
-      name: "Wyłączone",
-      meta: "OFF",
-      logo: "resources/logo-off.svg",
-      streams: []
-    },
-    {
-      id: "eska-olsztyn",
-      name: "ESKA Olsztyn",
-      meta: "89.9 FM",
-      logo: "resources/logo-eska.svg",
-      streams: [
-        "https://ic1.smcdn.pl/2110-1.mp3",
-        "https://ic2.smcdn.pl/2110-1.mp3",
-        "https://waw.ic.smcdn.pl/2110-1.mp3"
-      ]
-    },
-    {
-      id: "rmf-fm",
-      name: "RMF FM",
-      meta: "MP3 128k",
-      logo: "resources/logo-rmf.svg",
-      streams: [
-        "https://rs6-krk2.rmfstream.pl/rmf_fm",
-        "https://rs201-krk-cyfronet.rmfstream.pl/rmf_fm",
-        "https://rs202-krk-cyfronet.rmfstream.pl/rmf_fm"
-      ]
-    },
-    {
-      id: "radio-zet",
-      name: "Radio ZET",
-      meta: "MP3 128k",
-      logo: "resources/logo-zet.svg",
-      streams: [
-        "https://playerservices.streamtheworld.com/api/livestream-redirect/RADIO_ZET.mp3",
-        "https://zt01.cdn.eurozet.pl/zet-net.mp3",
-        "https://zt02.cdn.eurozet.pl/zet-net.mp3"
-      ]
-    }
-  ];
+  const OFF_STATION = {
+    id: "off",
+    name: "Off",
+    meta: "OFF",
+    logo: "resources/logo-off.svg",
+    streams: []
+  };
+
+  function buildStationList() {
+    const configured = Array.isArray(window.RADIO_STATIONS) ? window.RADIO_STATIONS : [];
+    const normalized = configured
+      .filter(function (s) { return s && s.id && s.name && Array.isArray(s.streams) && s.streams.length > 0; })
+      .map(function (s) {
+        return {
+          id: String(s.id),
+          name: String(s.name),
+          meta: s.meta ? String(s.meta) : "LIVE",
+          logo: s.logo ? String(s.logo) : "resources/logo-off.svg",
+          streams: s.streams.map(String)
+        };
+      });
+    return [OFF_STATION].concat(normalized);
+  }
+
+  const STATIONS = buildStationList();
 
   // DOM refs
   const audioCors = document.getElementById("radioAudio");
   const audioFallback = document.getElementById("radioAudioFallback");
   let activeAudio = audioCors;
+
   const stationTrigger = document.getElementById("stationTrigger");
   const activeLogoImg = document.getElementById("activeLogoImg");
   const stationMenu = document.getElementById("stationMenu");
@@ -80,7 +64,7 @@
 
   // State
   let activeStationId = "off";
-  let lastPlayedStationId = "eska-olsztyn";
+  let lastPlayedStationId = STATIONS.length > 1 ? STATIONS[1].id : "off";
   let currentStreamIndex = 0;
   let playbackToken = 0;
   let connectTimeout = null;
@@ -95,8 +79,8 @@
   let bridgeAvailable = false;
   let winDevices = [];
   let webDevices = [];
-  let selectedDeviceId = "default"; // Windows device ID, Web sinkId, or "default"
-  let selectedDeviceName = "Domyślne (Windows)";
+  let selectedDeviceId = "default";
+  let selectedDeviceName = "Default (Windows)";
   let activeWebSinkId = "";
   let isDraggingSlider = false;
   let lastLocalVolumeWriteAt = 0;
@@ -109,7 +93,6 @@
   let freqData = null;
   let barValues = [];
   let peakValues = [];
-  let eqRafId = null;
   let reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const supportsPopover = Object.prototype.hasOwnProperty.call(HTMLElement.prototype, "popover");
@@ -155,7 +138,7 @@
   }
 
   function findStationById(id) {
-    return STATIONS.find(function (s) { return s.id === id; }) || STATIONS[0];
+    return STATIONS.find(function (s) { return s.id === id; }) || OFF_STATION;
   }
 
   function findStationByName(name) {
@@ -224,7 +207,7 @@
       });
     }
 
-    // Keyboard navigation fallback when focusgroup is not supported natively
+    // Keyboard navigation fallback when native focusgroup is unavailable
     if (!("focusGroup" in HTMLElement.prototype)) {
       const list = menu.querySelector("[focusgroup]");
       if (list) {
@@ -260,9 +243,9 @@
     const isOn = activeStationId !== "off";
     powerBtn.classList.toggle("is-on", isOn && !needsUserTap);
     if (needsUserTap && isOn) {
-      powerLabel.textContent = "URUCHOM";
+      powerLabel.textContent = "START";
     } else {
-      powerLabel.textContent = isOn ? "WYŁĄCZ" : "WŁĄCZ";
+      powerLabel.textContent = isOn ? "OFF" : "ON";
     }
 
     stationMenuList.innerHTML = "";
@@ -311,7 +294,7 @@
 
       const offLabel = document.createElement("span");
       offLabel.className = "menu-item-name";
-      offLabel.textContent = "Wyłącz radio";
+      offLabel.textContent = "Turn off radio";
 
       const offMeta = document.createElement("span");
       offMeta.className = "menu-item-meta";
@@ -400,9 +383,7 @@
   function normalizeDevName(s) {
     return String(s || "")
       .toLowerCase()
-      .replace(/^default\s*-\s*/i, "")
-      .replace(/^domyślne\s*-\s*/i, "")
-      .replace(/^communications\s*-\s*/i, "")
+      .replace(/^(default|domyślne|communications)\s*-\s*/i, "")
       .replace(/\s+/g, " ")
       .trim();
   }
@@ -468,7 +449,7 @@
         }
       }
     } catch (err) {
-      showError("Nie udało się przełączyć wyjścia audio: " + (err && err.message ? err.message : "brak uprawnień"));
+      showError("Failed to switch audio output: " + (err && err.message ? err.message : "permission denied"));
     }
   }
 
@@ -494,7 +475,7 @@
       }
 
       if (activeDev) {
-        selectedDeviceName = selectedDeviceId === "default" ? "Domyślne: " + activeDev.name : activeDev.name;
+        selectedDeviceName = selectedDeviceId === "default" ? "Default: " + activeDev.name : activeDev.name;
         deviceLabel.textContent = selectedDeviceName;
 
         // Sync volume from Windows unless user is currently dragging or just changed slider
@@ -531,7 +512,7 @@
       const def = winDevices.find(function (d) { return d.isDefault; }) || winDevices[0];
       options.push({
         id: "default",
-        name: "Domyślne Windows (" + (def ? def.name : "Aktywne") + ")",
+        name: "Windows Default (" + (def ? def.name : "Active") + ")",
         meta: def ? def.volume + "%" : "WIN",
         volume: def ? def.volume : null,
         muted: def ? def.muted : null
@@ -548,14 +529,14 @@
     } else {
       options.push({
         id: "default",
-        name: "Domyślne (Windows)",
+        name: "Default (Windows)",
         meta: "AUTO"
       });
       webDevices.forEach(function (d, idx) {
         if (!d.deviceId || d.deviceId === "default" || d.deviceId === "communications") return;
         options.push({
           id: d.deviceId,
-          name: d.label || "Urządzenie audio #" + (idx + 1),
+          name: d.label || "Audio Output #" + (idx + 1),
           meta: "WEB"
         });
       });
@@ -651,7 +632,7 @@
   }
 
   function drawEqualizer(now) {
-    eqRafId = requestAnimationFrame(drawEqualizer);
+    requestAnimationFrame(drawEqualizer);
     resizeCanvas();
 
     const w = eqStage.clientWidth;
@@ -711,7 +692,6 @@
 
       if (isPlayingAudio) {
         if (hasRealSignal) {
-          // Logarithmic frequency bin mapping across audible radio spectrum (bins 1..92)
           const ratio0 = i / barCount;
           const ratio1 = (i + 1) / barCount;
           const maxBin = Math.min(freqData.length - 1, 96);
@@ -725,7 +705,6 @@
             count++;
           }
           const avg = count > 0 ? sum / count / 255 : 0;
-          // Gentle boost on upper frequencies so full spectrum dances nicely
           const tilt = 0.92 + (i / barCount) * 0.42;
           target = clamp(avg * tilt, 0.04, 1);
         } else if (!reducedMotion) {
@@ -756,7 +735,6 @@
       const y = h - padBottom - barH;
       const r = Math.min(5, barW / 2);
 
-      // Bar glow + fill
       eqCtx.save();
       if (barValues[i] > 0.04) {
         eqCtx.shadowColor = "rgba(45, 255, 138, 0.55)";
@@ -769,7 +747,6 @@
       eqCtx.fill();
       eqCtx.restore();
 
-      // Peak hold cap
       if (peakValues[i] > 0.06) {
         const capY = h - padBottom - peakValues[i] * usableH - 4;
         eqCtx.fillStyle = "#b8ffd4";
@@ -841,7 +818,7 @@
 
     if (streamIndex >= station.streams.length) {
       isPlayingAudio = false;
-      showError("Błąd połączenia ze stacją " + station.name + ". Sprawdź sieć lub uprawnienia w iCUE.");
+      showError("Failed to connect to " + station.name + ". Check network or iCUE permissions.");
       return;
     }
 
@@ -877,7 +854,7 @@
           needsUserTap = true;
           isPlayingAudio = false;
           renderStationUI();
-          showError("Autoplay zablokowany — dotknij przycisku URUCHOM.");
+          showError("Autoplay blocked — tap START on screen.");
           return;
         }
         failover(station, streamIndex, token, useCors);
@@ -943,7 +920,11 @@
     closePopover(stationMenu, stationTrigger);
     closePopover(deviceMenu, deviceTrigger);
     if (activeStationId === "off") {
-      selectStation(lastPlayedStationId, true);
+      if (lastPlayedStationId !== "off") {
+        selectStation(lastPlayedStationId, true);
+      } else {
+        showError("No stations configured in stations.json.");
+      }
     } else if (needsUserTap) {
       selectStation(activeStationId, true);
     } else {
