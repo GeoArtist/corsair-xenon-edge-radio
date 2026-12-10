@@ -242,6 +242,7 @@
     activeLogoImg.alt = active.name;
 
     const isOn = activeStationId !== "off";
+    stationTrigger.classList.toggle("is-off", !isOn);
     powerBtn.classList.toggle("is-on", isOn && !needsUserTap);
     if (needsUserTap && isOn) {
       powerLabel.textContent = "START";
@@ -724,9 +725,58 @@
 
   setupPopover(stationTrigger, stationMenu, renderStationUI);
 
+  // ================= OPTIONAL DEMO PREVIEW (?demo=playing | ?demo=menu) =================
+  function applyDemoModeIfRequested() {
+    let params;
+    try {
+      params = new URLSearchParams(window.location.search);
+    } catch (_) {
+      return;
+    }
+    const demo = params.get("demo");
+    if (!demo) return;
+
+    const demoStation = params.get("station") || (STATIONS[1] ? STATIONS[1].id : "off");
+    activeStationId = findStationById(demoStation).id;
+    isPlayingAudio = activeStationId !== "off";
+    volumePercent = 72;
+    isMuted = false;
+    applyVolumeUI();
+    renderStationUI();
+
+    // Seed realistic spectrum & trailing ghost shadow bars for static preview captures
+    const count = clamp(Math.floor(eqStage.clientWidth / 24), 16, 40);
+    barValues = new Array(count).fill(0);
+    trailValues = new Array(count).fill(0);
+    peakValues = new Array(count).fill(0);
+    for (let i = 0; i < count; i++) {
+      const n = i / Math.max(1, count - 1);
+      const env = Math.pow(1 - n, 0.72);
+      const val = clamp(env * (0.58 + 0.36 * Math.sin(i * 0.62 + 0.5) + 0.14 * Math.cos(i * 1.35)), 0.05, 0.94);
+      const trailBoost = i % 3 === 0 ? 0.16 : i % 2 === 0 ? 0.09 : 0.04;
+      barValues[i] = val;
+      trailValues[i] = clamp(val + trailBoost, val, 0.96);
+      peakValues[i] = clamp(trailValues[i] + 0.03, trailValues[i], 0.98);
+    }
+
+    if (demo === "menu") {
+      positionMenuAtTrigger(stationTrigger, stationMenu);
+      stationMenu.style.transition = "none";
+      stationMenu.style.opacity = "1";
+      stationMenu.style.scale = "1";
+      if (supportsPopover) {
+        try { stationMenu.showPopover(); } catch (_) {}
+      } else {
+        stationMenu.classList.add("is-open");
+      }
+      stationTrigger.setAttribute("aria-expanded", "true");
+    }
+  }
+
   // ================= BOOT =================
   loadSavedState();
   applyVolumeUI();
   renderStationUI();
+  applyDemoModeIfRequested();
   drawEqualizer(0);
 })();

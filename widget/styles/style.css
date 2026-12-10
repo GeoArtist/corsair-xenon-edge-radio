@@ -96,8 +96,8 @@ body {
   justify-content: center;
   padding: 0;
   border-radius: var(--radius-lg);
-  border: var(--border-width) solid var(--neon-border);
-  background: var(--surface);
+  border: none;
+  background: transparent;
   cursor: pointer;
   overflow: hidden;
   transition:
@@ -110,9 +110,8 @@ body {
 
 .logo-trigger:hover {
   translate: 0 -1px;
-  filter: brightness(1.06);
-  border-color: var(--neon-border-strong);
-  box-shadow: 0 4px 12px var(--neon-glow);
+  filter: brightness(1.07);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
 }
 
 .logo-trigger:active {
@@ -121,14 +120,30 @@ body {
 }
 
 .logo-trigger[aria-expanded="true"] {
+  box-shadow: none;
+}
+
+/* Keep the 2px green border only when radio is OFF (no station logo shown) */
+.logo-trigger.is-off {
+  border: var(--border-width) solid var(--neon-border);
+  background: var(--surface);
+}
+
+.logo-trigger.is-off:hover {
   border-color: var(--neon-border-strong);
-  box-shadow: 0 0 10px var(--neon-glow);
+  box-shadow: 0 0 8px var(--neon-glow);
 }
 
 .station-logo {
-  height: clamp(46px, 12.5vmin, 60px);
+  height: clamp(48px, 13vmin, 62px);
   width: auto;
   display: block;
+  border-radius: var(--radius-lg);
+}
+
+.logo-trigger.is-off .station-logo {
+  height: clamp(44px, 12vmin, 58px);
+  border-radius: 0;
 }
 
 /* Power Button */
