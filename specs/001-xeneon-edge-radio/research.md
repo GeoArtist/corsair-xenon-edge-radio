@@ -20,8 +20,9 @@
   - **ESKA Olsztyn**:
     - *Rejected*: Icecast ICY `StreamTitle` on `ic1.smcdn.pl/2110-1.mp3` returns empty `''` during songs (only sends `REKLAMA` during ads).
     - *Rejected*: `www.eska.pl/api/mobile/station/2110/now_playing/` restricts `Access-Control-Allow-Origin` to `https://player.eska.pl` (blocked in browser/QtWebEngine).
-    - *Rejected*: Public CORS proxies (`api.allorigins.win`) suffered frequent > 10 s timeouts and HTTP 502 errors.
-    - *Selected*: `https://scraper2.onlineradiobox.com/pl.radioeska` (~200 ms latency, HTTP 200, reflected CORS header, structured `iName` + `iArtist` + `title`).
+    - *Rejected*: Public CORS proxies (`api.allorigins.win`) suffered frequent > 10 s timeouts and HTTP 408/502 errors.
+    - *Rejected*: `scraper2.onlineradiobox.com/pl.radioeska` lagged 10–15 minutes behind broadcast and skipped songs.
+    - *Selected*: Official Grupa ZPR Media endpoint discovered in `radioPlayer.js`: `https://front-api.grupazprmedia.pl/music/v2/now_playing/2110/` (~35 ms latency, HTTP 200, `Access-Control-Allow-Origin: *`, live `current.name` + `current.artists[]`, returns `current: null` during commercial breaks).
   - **RMF FM**: `https://www.rmfon.pl/stacje/playlista_5.json.txt` (`Access-Control-Allow-Origin: *`, active song entry has `order === 0` with `title` and `author`).
   - **Radio ZET**: `https://rds.eurozet.pl/reader/var/radiozet.json` (`Access-Control-Allow-Origin: *`, JSONP `rdsData({...})` parsed safely without `eval`, yielding `now.title` and `now.artist`).
 

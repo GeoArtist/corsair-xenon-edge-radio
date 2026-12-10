@@ -1,6 +1,6 @@
 {
   "name": "corsair-xeneon-edge-radio",
-  "version": "5.0.0",
+  "version": "5.0.1",
   "private": true,
   "description": "Standalone Corsair XENEON EDGE internet radio widget built with Vite+, TypeScript, and Fallow.",
   "type": "module",

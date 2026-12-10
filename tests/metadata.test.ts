@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { pickCurrentEskaTrack } from '../src/metadata/providers';
+import { parseZprNowPlaying } from '../src/metadata/providers';
 import { formatDisplayText, isAdPlaceholder, splitArtistTitle } from '../src/metadata/text';
 
 describe('metadata/text', () => {
@@ -28,26 +28,16 @@ describe('metadata/text', () => {
   });
 });
 
-describe('metadata/providers pickCurrentEskaTrack', () => {
-  it('picks the active song closest to nowMs', () => {
-    const now = Date.parse('2026-12-10T12:00:00Z');
-    const track = pickCurrentEskaTrack(
-      [
-        {
-          name: 'Old Track',
-          start_time: '2026-12-10T11:50:00Z',
-          end_time: '2026-12-10T11:54:00Z',
-          artists: [{ name: 'Artist A' }],
-        },
-        {
-          name: 'Active Track',
-          start_time: '2026-12-10T11:58:00Z',
-          end_time: '2026-12-10T12:02:00Z',
-          artists: [{ name: 'Artist B' }, { name: 'Feat C' }],
-        },
-      ],
-      now,
-    );
-    expect(track).toEqual({ title: 'Active Track', artist: 'Artist B, Feat C' });
+describe('metadata/providers parseZprNowPlaying', () => {
+  it('extracts live title and joined artists from Grupa ZPR Media payload', () => {
+    expect(
+      parseZprNowPlaying({
+        current: { name: 'Dangerous', artists: ['Kardinal Offishall', 'Akon'] },
+      }),
+    ).toEqual({ title: 'Dangerous', artist: 'Kardinal Offishall, Akon' });
+  });
+
+  it('returns empty track during commercial breaks when current is null', () => {
+    expect(parseZprNowPlaying({ current: null })).toEqual({ title: '', artist: '' });
   });
 });

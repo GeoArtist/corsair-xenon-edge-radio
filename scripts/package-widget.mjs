@@ -56,9 +56,6 @@ function collectAllowedDomains(stations) {
     if (st.nowPlaying?.url) {
       domains.add(getBaseDomain(new URL(st.nowPlaying.url).hostname));
     }
-    if (st.nowPlaying?.fallbackUrl) {
-      domains.add(getBaseDomain(new URL(st.nowPlaying.fallbackUrl).hostname));
-    }
   }
   return Array.from(domains);
 }

@@ -11,8 +11,8 @@
         "https://waw.ic.smcdn.pl/2110-1.mp3"
       ],
       "nowPlaying": {
-        "type": "onlineradiobox",
-        "url": "https://scraper2.onlineradiobox.com/pl.radioeska"
+        "type": "zpr",
+        "url": "https://front-api.grupazprmedia.pl/music/v2/now_playing/2110/"
       }
     },
     {

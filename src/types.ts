@@ -6,12 +6,11 @@ export interface RgbColor {
   b: number;
 }
 
-export type NowPlayingType = 'onlineradiobox' | 'rmfon' | 'eurozet' | 'eska' | 'icy';
+export type NowPlayingType = 'zpr' | 'rmfon' | 'eurozet' | 'icy';
 
 interface NowPlayingConfig {
   type: NowPlayingType;
   url?: string;
-  fallbackUrl?: string;
 }
 
 export interface StationConfigInput {
