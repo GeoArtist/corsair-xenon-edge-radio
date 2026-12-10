@@ -6,25 +6,29 @@
   --card-bg: #22262b;
   --accent: #5ddd32;
   --green: #30d158;
+  --orange: #ff9f2e;
+  --orange-soft: rgba(255, 149, 0, 0.16);
+  --orange-border: rgba(255, 159, 46, 0.6);
+  --orange-glow: rgba(255, 149, 0, 0.22);
   --red: #ff453a;
   --white: #ffffff;
   --text-muted: rgba(255, 255, 255, 0.72);
 
   /* Liquid Glass surface & rim tokens */
-  --glass-border: rgba(255, 255, 255, 0.13);
+  --glass-border: rgba(255, 255, 255, 0.15);
   --glass-border-hover: color-mix(in oklab, var(--green) 58%, rgba(255, 255, 255, 0.25));
-  --glass-highlight: rgba(255, 255, 255, 0.14);
+  --glass-highlight: rgba(255, 255, 255, 0.22);
   --glass-sheen: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.075) 0%,
-    rgba(255, 255, 255, 0.02) 34%,
-    rgba(0, 0, 0, 0.12) 100%
+    rgba(255, 255, 255, 0.12) 0%,
+    rgba(255, 255, 255, 0.03) 36%,
+    rgba(0, 0, 0, 0.14) 100%
   );
   --glass-sheen-soft: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.045) 0%,
-    rgba(255, 255, 255, 0.008) 40%,
-    rgba(0, 0, 0, 0.16) 100%
+    rgba(255, 255, 255, 0.09) 0%,
+    rgba(255, 255, 255, 0.02) 38%,
+    rgba(0, 0, 0, 0.18) 100%
   );
 
   --green-soft: rgba(48, 209, 88, 0.16);
@@ -79,11 +83,13 @@ body {
   flex-direction: column;
   gap: clamp(9px, 2.2vmin, 14px);
   background-color: var(--card-bg);
-  border: var(--border-width) solid var(--glass-border);
+  border: var(--border-width) solid rgba(255, 255, 255, 0.09);
   border-radius: var(--radius-outer);
+  transition: background-color 180ms ease-out, border-color 180ms ease-out, box-shadow 180ms ease-out;
 }
 
 body.liquid-glass .widget {
+  border-color: var(--glass-border);
   background-image: var(--glass-sheen-soft);
   box-shadow:
     inset 0 1px 0 var(--glass-highlight),
@@ -250,9 +256,9 @@ body.liquid-glass .power-btn {
 }
 
 .power-btn.is-on {
-  background-color: var(--green-soft);
-  border-color: rgba(48, 209, 88, 0.55);
-  color: var(--accent);
+  background-color: var(--orange-soft);
+  border-color: var(--orange-border);
+  color: var(--orange);
 }
 
 .power-btn.is-on:hover {

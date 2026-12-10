@@ -11,13 +11,12 @@
     streams: []
   };
 
-  // Rainbow spectrum color stops (low -> high): green -> yellow -> orange -> red -> purple
-  const RAINBOW_STOPS = [
-    { pos: 0.00, r: 48,  g: 209, b: 88  }, // #30d158 Green
-    { pos: 0.28, r: 245, g: 198, b: 36  }, // #f5c624 Yellow
-    { pos: 0.54, r: 248, g: 140, b: 56  }, // #f88c38 Orange
-    { pos: 0.78, r: 255, g: 69,  b: 58  }, // #ff453a Red
-    { pos: 1.00, r: 168, g: 85,  b: 247 }  // #a855f7 Purple
+  // Bright Green -> Yellow -> Orange -> Red spectrum color stops (low -> high)
+  const SPECTRUM_STOPS = [
+    { pos: 0.00, r: 93,  g: 221, b: 50  }, // #5ddd32 Bright Green
+    { pos: 0.36, r: 250, g: 204, b: 21  }, // #facc15 Yellow
+    { pos: 0.68, r: 251, g: 146, b: 60  }, // #fb923c Orange
+    { pos: 1.00, r: 255, g: 69,  b: 58  }  // #ff453a Red
   ];
 
   function buildStationList() {
@@ -88,9 +87,10 @@
   const lastTrackCache = {};    // { [stationId]: { title, artist, fetchedAt } }
 
   // Theme state (configurable via iCUE Appearance settings)
-  let eqStyleMode = "Liquid Green";
+  let eqStyleMode = "Green to Red";
   let accentRgb = { r: 93, g: 221, b: 50 }; // #5ddd32
   let greenRgb = { r: 48, g: 209, b: 88 };  // #30d158
+  let lastThemeSig = "";
 
   // Plugin volume state
   let volumePercent = 70;
@@ -163,11 +163,11 @@
     return fallback;
   }
 
-  function sampleRainbowRgb(level) {
+  function sampleSpectrumRgb(level) {
     const t = clamp(level, 0, 1);
-    for (let i = 0; i < RAINBOW_STOPS.length - 1; i++) {
-      const a = RAINBOW_STOPS[i];
-      const b = RAINBOW_STOPS[i + 1];
+    for (let i = 0; i < SPECTRUM_STOPS.length - 1; i++) {
+      const a = SPECTRUM_STOPS[i];
+      const b = SPECTRUM_STOPS[i + 1];
       if (t >= a.pos && t <= b.pos) {
         const f = (t - a.pos) / (b.pos - a.pos || 1);
         return {
@@ -177,8 +177,23 @@
         };
       }
     }
-    const last = RAINBOW_STOPS[RAINBOW_STOPS.length - 1];
+    const last = SPECTRUM_STOPS[SPECTRUM_STOPS.length - 1];
     return { r: last.r, g: last.g, b: last.b };
+  }
+
+  function normalizeIcueColor(val) {
+    if (typeof val !== "string") return "";
+    const s = val.trim();
+    if (!s) return "";
+    // Handle Qt 8-digit #AARRGGBB if encountered (e.g. #ff16191d -> #16191d)
+    if (/^#[0-9a-fA-F]{8}$/.test(s)) {
+      const aa = parseInt(s.slice(1, 3), 16);
+      const r = parseInt(s.slice(3, 5), 16);
+      const g = parseInt(s.slice(5, 7), 16);
+      const b = parseInt(s.slice(7, 9), 16);
+      return "rgba(" + r + ", " + g + ", " + b + ", " + (aa / 255).toFixed(3) + ")";
+    }
+    return s;
   }
 
   // ================= iCUE APPEARANCE SETTINGS =================
@@ -196,31 +211,66 @@
     return undefined;
   }
 
+  function parseIcueBool(val) {
+    if (typeof val === "boolean") return val;
+    if (typeof val === "number") return val !== 0;
+    if (typeof val === "string") {
+      const s = val.trim().toLowerCase();
+      if (s === "true" || s === "1" || s === "on" || s === "yes") return true;
+      if (s === "false" || s === "0" || s === "off" || s === "no") return false;
+    }
+    return undefined;
+  }
+
+  function parseEqStyle(val) {
+    if (typeof val === "number") {
+      return val === 1 ? "Liquid Green" : "Green to Red";
+    }
+    if (typeof val === "string" && val.trim()) {
+      const s = val.trim().toLowerCase();
+      if (s === "1" || s.indexOf("liquid") >= 0) return "Liquid Green";
+      return "Green to Red";
+    }
+    return undefined;
+  }
+
   function applyThemeFromICUE() {
-    const bg = readIcueGlobal("backgroundColor");
-    if (typeof bg === "string" && bg.trim()) {
-      rootEl.style.setProperty("--bg-base", bg.trim());
+    const bgRaw = readIcueGlobal("backgroundColor");
+    const cardRaw = readIcueGlobal("cardColor");
+    const accRaw = readIcueGlobal("accentColor");
+    const glassRaw = readIcueGlobal("liquidGlass");
+    const eqRaw = readIcueGlobal("equalizerStyle");
+
+    const sig = [bgRaw, cardRaw, accRaw, glassRaw, eqRaw].map(String).join("|");
+    if (sig === lastThemeSig) return;
+    lastThemeSig = sig;
+
+    const bg = normalizeIcueColor(bgRaw);
+    if (bg) {
+      rootEl.style.setProperty("--bg-base", bg);
+      document.documentElement.style.background = bg;
+      document.body.style.background = bg;
     }
 
-    const card = readIcueGlobal("cardColor");
-    if (typeof card === "string" && card.trim()) {
-      rootEl.style.setProperty("--card-bg", card.trim());
+    const card = normalizeIcueColor(cardRaw);
+    if (card) {
+      rootEl.style.setProperty("--card-bg", card);
     }
 
-    const acc = readIcueGlobal("accentColor");
-    if (typeof acc === "string" && acc.trim()) {
-      rootEl.style.setProperty("--accent", acc.trim());
-      accentRgb = parseHexColor(acc, { r: 93, g: 221, b: 50 });
+    const acc = normalizeIcueColor(accRaw);
+    if (acc) {
+      rootEl.style.setProperty("--accent", acc);
+      accentRgb = parseHexColor(accRaw, { r: 93, g: 221, b: 50 });
     }
 
-    const glass = readIcueGlobal("liquidGlass");
+    const glass = parseIcueBool(glassRaw);
     if (typeof glass === "boolean") {
       document.body.classList.toggle("liquid-glass", glass);
     }
 
-    const eqMode = readIcueGlobal("equalizerStyle");
-    if (typeof eqMode === "string" && eqMode.trim()) {
-      eqStyleMode = eqMode.trim();
+    const eqMode = parseEqStyle(eqRaw);
+    if (eqMode) {
+      eqStyleMode = eqMode;
     }
   }
 
@@ -769,38 +819,37 @@
     const gap = Math.max(4, Math.floor(usableW * 0.012));
     const barW = Math.max(4, (usableW - gap * (barCount - 1)) / barCount);
 
-    const isRainbow = eqStyleMode === "Rainbow Spectrum";
+    const isLiquidGreen = eqStyleMode === "Liquid Green";
 
     let barGrad;
     let trailGrad;
 
-    if (isRainbow) {
+    if (!isLiquidGreen) {
+      // Default: Bright Green (#5ddd32) -> Yellow (#facc15) -> Orange (#fb923c) -> Red (#ff453a)
       barGrad = eqCtx.createLinearGradient(0, h - padBottom, 0, padTop);
-      barGrad.addColorStop(0.00, "rgba(48, 209, 88, 0.72)");
-      barGrad.addColorStop(0.28, "rgba(245, 198, 36, 0.74)");
-      barGrad.addColorStop(0.54, "rgba(248, 140, 56, 0.75)");
-      barGrad.addColorStop(0.78, "rgba(255, 69, 58, 0.76)");
-      barGrad.addColorStop(1.00, "rgba(168, 85, 247, 0.78)");
+      barGrad.addColorStop(0.00, "rgba(93, 221, 50, 0.72)");
+      barGrad.addColorStop(0.36, "rgba(250, 204, 21, 0.76)");
+      barGrad.addColorStop(0.68, "rgba(251, 146, 60, 0.78)");
+      barGrad.addColorStop(1.00, "rgba(255, 69, 58, 0.82)");
 
       trailGrad = eqCtx.createLinearGradient(0, h - padBottom, 0, padTop);
-      trailGrad.addColorStop(0.00, "rgba(48, 209, 88, 0.20)");
-      trailGrad.addColorStop(0.28, "rgba(245, 198, 36, 0.20)");
-      trailGrad.addColorStop(0.54, "rgba(248, 140, 56, 0.21)");
-      trailGrad.addColorStop(0.78, "rgba(255, 69, 58, 0.22)");
-      trailGrad.addColorStop(1.00, "rgba(168, 85, 247, 0.23)");
+      trailGrad.addColorStop(0.00, "rgba(93, 221, 50, 0.20)");
+      trailGrad.addColorStop(0.36, "rgba(250, 204, 21, 0.21)");
+      trailGrad.addColorStop(0.68, "rgba(251, 146, 60, 0.22)");
+      trailGrad.addColorStop(1.00, "rgba(255, 69, 58, 0.24)");
     } else {
-      // Liquid Green: stock/crypto area-chart style translucent fill (bright top line + soft fading green fill)
+      // Optional Liquid Green mode: bright green area-chart fill
       const gR = greenRgb.r, gG = greenRgb.g, gB = greenRgb.b;
       const aR = accentRgb.r, aG = accentRgb.g, aB = accentRgb.b;
 
       barGrad = eqCtx.createLinearGradient(0, h - padBottom, 0, padTop);
-      barGrad.addColorStop(0.00, "rgba(" + gR + ", " + gG + ", " + gB + ", 0.08)");
-      barGrad.addColorStop(0.55, "rgba(" + gR + ", " + gG + ", " + gB + ", 0.34)");
-      barGrad.addColorStop(1.00, "rgba(" + aR + ", " + aG + ", " + aB + ", 0.62)");
+      barGrad.addColorStop(0.00, "rgba(" + gR + ", " + gG + ", " + gB + ", 0.14)");
+      barGrad.addColorStop(0.55, "rgba(" + gR + ", " + gG + ", " + gB + ", 0.42)");
+      barGrad.addColorStop(1.00, "rgba(" + aR + ", " + aG + ", " + aB + ", 0.72)");
 
       trailGrad = eqCtx.createLinearGradient(0, h - padBottom, 0, padTop);
-      trailGrad.addColorStop(0.00, "rgba(" + gR + ", " + gG + ", " + gB + ", 0.03)");
-      trailGrad.addColorStop(1.00, "rgba(" + aR + ", " + aG + ", " + aB + ", 0.18)");
+      trailGrad.addColorStop(0.00, "rgba(" + gR + ", " + gG + ", " + gB + ", 0.05)");
+      trailGrad.addColorStop(1.00, "rgba(" + aR + ", " + aG + ", " + aB + ", 0.20)");
     }
 
     const t = (now || 0) * 0.001;
@@ -874,9 +923,9 @@
 
       eqCtx.save();
       if (barValues[i] > 0.04) {
-        if (isRainbow) {
-          const topRgb = sampleRainbowRgb(barValues[i]);
-          eqCtx.shadowColor = "rgba(" + topRgb.r + ", " + topRgb.g + ", " + topRgb.b + ", 0.24)";
+        if (!isLiquidGreen) {
+          const topRgb = sampleSpectrumRgb(barValues[i]);
+          eqCtx.shadowColor = "rgba(" + topRgb.r + ", " + topRgb.g + ", " + topRgb.b + ", 0.26)";
           eqCtx.shadowBlur = 6;
         } else {
           eqCtx.shadowColor = "rgba(" + greenRgb.r + ", " + greenRgb.g + ", " + greenRgb.b + ", 0.20)";
@@ -884,14 +933,14 @@
         }
         eqCtx.fillStyle = barGrad;
       } else {
-        eqCtx.fillStyle = "rgba(255, 255, 255, 0.08)";
+        eqCtx.fillStyle = "rgba(93, 221, 50, 0.14)";
       }
       drawRoundedRect(eqCtx, x, y, barW, barH, r);
       eqCtx.fill();
       eqCtx.restore();
 
-      // In Liquid Green mode, draw a crisp bright top stroke on each active bar (like the stock chart line!)
-      if (!isRainbow && barValues[i] > 0.04) {
+      // In Liquid Green mode, draw a crisp bright top stroke on each active bar
+      if (isLiquidGreen && barValues[i] > 0.04) {
         eqCtx.fillStyle = "rgba(" + accentRgb.r + ", " + accentRgb.g + ", " + accentRgb.b + ", 0.92)";
         drawRoundedRect(eqCtx, x, y, barW, 2.5, 1.25);
         eqCtx.fill();
@@ -900,11 +949,11 @@
       // 3. Subtle floating peak cap
       if (peakValues[i] > 0.06) {
         const capY = h - padBottom - peakValues[i] * usableH - 4;
-        if (isRainbow) {
-          const peakRgb = sampleRainbowRgb(peakValues[i]);
-          eqCtx.fillStyle = "rgba(" + peakRgb.r + ", " + peakRgb.g + ", " + peakRgb.b + ", 0.65)";
+        if (!isLiquidGreen) {
+          const peakRgb = sampleSpectrumRgb(peakValues[i]);
+          eqCtx.fillStyle = "rgba(" + peakRgb.r + ", " + peakRgb.g + ", " + peakRgb.b + ", 0.68)";
         } else {
-          eqCtx.fillStyle = "rgba(" + accentRgb.r + ", " + accentRgb.g + ", " + accentRgb.b + ", 0.55)";
+          eqCtx.fillStyle = "rgba(" + accentRgb.r + ", " + accentRgb.g + ", " + accentRgb.b + ", 0.60)";
         }
         drawRoundedRect(eqCtx, x, Math.max(padTop, capY), barW, 2.2, 1.1);
         eqCtx.fill();
@@ -1168,6 +1217,9 @@
   renderStationUI();
   applyDemoModeIfRequested();
   drawEqualizer(0);
+
+  // Poll iCUE appearance globals periodically as a safety net in case iCUE updates values without firing onDataUpdated
+  setInterval(applyThemeFromICUE, 500);
 
   if (typeof window.iCUE_initialized !== "undefined" && window.iCUE_initialized) {
     applyThemeFromICUE();
