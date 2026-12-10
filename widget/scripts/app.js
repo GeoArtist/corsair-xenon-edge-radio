@@ -85,11 +85,11 @@
   let sourceNode = null;
   let freqData = null;
   let barValues = [];
+  let trailValues = [];
   let peakValues = [];
   let reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const supportsPopover = Object.prototype.hasOwnProperty.call(HTMLElement.prototype, "popover");
-  const supportsAnchor = typeof CSS !== "undefined" && CSS.supports && CSS.supports("position-area: block-end");
 
   // ================= PERSISTENCE =================
   function loadSavedState() {
@@ -155,13 +155,14 @@
     errorBanner.classList.add("hidden");
   }
 
-  // ================= POPOVER MENU + FALLBACKS =================
-  function positionMenuFallback(trigger, menu) {
-    if (supportsAnchor) return;
+  // ================= POPOVER MENU ALIGNMENT =================
+  function positionMenuAtTrigger(trigger, menu) {
     const rect = trigger.getBoundingClientRect();
-    const margin = 8;
-    menu.style.left = Math.max(margin, Math.min(rect.left, window.innerWidth - 280)) + "px";
-    menu.style.top = (rect.bottom + 8) + "px";
+    const maxLeft = Math.max(8, window.innerWidth - 320);
+    const left = Math.max(8, Math.min(rect.left, maxLeft));
+    const top = Math.max(8, rect.top);
+    menu.style.left = Math.round(left) + "px";
+    menu.style.top = Math.round(top) + "px";
   }
 
   function closePopover(menu, trigger) {
@@ -180,7 +181,7 @@
       menu.addEventListener("beforetoggle", function (ev) {
         if (ev.newState === "open") {
           if (onBeforeOpen) onBeforeOpen();
-          positionMenuFallback(trigger, menu);
+          positionMenuAtTrigger(trigger, menu);
         }
       });
       menu.addEventListener("toggle", function (ev) {
@@ -192,7 +193,7 @@
         const opening = !menu.classList.contains("is-open");
         if (opening) {
           if (onBeforeOpen) onBeforeOpen();
-          positionMenuFallback(trigger, menu);
+          positionMenuAtTrigger(trigger, menu);
           menu.classList.add("is-open");
           trigger.setAttribute("aria-expanded", "true");
         } else {
@@ -394,6 +395,7 @@
     const barCount = clamp(Math.floor(w / 24), 16, 40);
     if (barValues.length !== barCount) {
       barValues = new Array(barCount).fill(0);
+      trailValues = new Array(barCount).fill(0);
       peakValues = new Array(barCount).fill(0);
     }
 
@@ -416,14 +418,23 @@
     const gap = Math.max(4, Math.floor(usableW * 0.012));
     const barW = Math.max(4, (usableW - gap * (barCount - 1)) / barCount);
 
-    // Full-spectrum vertical gradient: light blue -> green -> yellow -> orange -> red -> purple
-    const grad = eqCtx.createLinearGradient(0, h - padBottom, 0, padTop);
-    grad.addColorStop(0.00, "#38bdf8");
-    grad.addColorStop(0.22, "#22ff88");
-    grad.addColorStop(0.44, "#facc15");
-    grad.addColorStop(0.64, "#fb923c");
-    grad.addColorStop(0.82, "#ef4444");
-    grad.addColorStop(1.00, "#a855f7");
+    // Full-spectrum vertical gradient with softer opacity: light blue -> green -> yellow -> orange -> red -> purple
+    const barGrad = eqCtx.createLinearGradient(0, h - padBottom, 0, padTop);
+    barGrad.addColorStop(0.00, "rgba(56, 189, 248, 0.76)");
+    barGrad.addColorStop(0.22, "rgba(34, 232, 130, 0.76)");
+    barGrad.addColorStop(0.44, "rgba(245, 198, 36, 0.76)");
+    barGrad.addColorStop(0.64, "rgba(248, 140, 56, 0.76)");
+    barGrad.addColorStop(0.82, "rgba(235, 68, 74, 0.78)");
+    barGrad.addColorStop(1.00, "rgba(168, 85, 247, 0.80)");
+
+    // Translucent trailing ghost shadow gradient ("afterimage" behind falling bars)
+    const trailGrad = eqCtx.createLinearGradient(0, h - padBottom, 0, padTop);
+    trailGrad.addColorStop(0.00, "rgba(56, 189, 248, 0.22)");
+    trailGrad.addColorStop(0.22, "rgba(34, 232, 130, 0.22)");
+    trailGrad.addColorStop(0.44, "rgba(245, 198, 36, 0.22)");
+    trailGrad.addColorStop(0.64, "rgba(248, 140, 56, 0.23)");
+    trailGrad.addColorStop(0.82, "rgba(235, 68, 74, 0.24)");
+    trailGrad.addColorStop(1.00, "rgba(168, 85, 247, 0.25)");
 
     const t = (now || 0) * 0.001;
     const volScale = isMuted ? 0.06 : Math.max(0.2, volumePercent / 100);
@@ -460,40 +471,62 @@
         }
       }
 
-      const rise = reducedMotion ? 0.14 : 0.42;
-      const fall = reducedMotion ? 0.08 : 0.18;
+      // Snappy main bar attack & brisk decay so the trailing ghost shadow clearly separates
+      const rise = reducedMotion ? 0.14 : 0.50;
+      const fall = reducedMotion ? 0.08 : 0.28;
       barValues[i] += (target - barValues[i]) * (target > barValues[i] ? rise : fall);
 
+      // Ghost trail: immediately pushed up by the main bar, then glides slowly down when the bar falls
+      if (barValues[i] >= trailValues[i]) {
+        trailValues[i] = barValues[i];
+      } else {
+        const decayFactor = reducedMotion ? 0.985 : 0.966;
+        const decayStep = reducedMotion ? 0.001 : 0.0022;
+        trailValues[i] = Math.max(barValues[i], trailValues[i] * decayFactor - decayStep);
+      }
+
+      // Thin peak-hold cap gliding slightly slower than the trail
       if (barValues[i] > peakValues[i]) {
         peakValues[i] = barValues[i];
       } else {
-        peakValues[i] = Math.max(barValues[i], peakValues[i] - (reducedMotion ? 0.004 : 0.011));
+        peakValues[i] = Math.max(trailValues[i], peakValues[i] - (reducedMotion ? 0.003 : 0.009));
       }
 
       const x = padX + i * (barW + gap);
+      const r = Math.min(5, barW / 2);
+
+      // 1. Draw subtle ghost shadow smear behind the main bar when falling
+      if (trailValues[i] > barValues[i] + 0.008 && trailValues[i] > 0.04) {
+        const trailH = Math.max(4, trailValues[i] * usableH);
+        const trailY = h - padBottom - trailH;
+        eqCtx.fillStyle = trailGrad;
+        drawRoundedRect(eqCtx, x, trailY, barW, trailH, r);
+        eqCtx.fill();
+      }
+
+      // 2. Draw main live bar on top (covers the trail when rising back up)
       const barH = Math.max(4, barValues[i] * usableH);
       const y = h - padBottom - barH;
-      const r = Math.min(5, barW / 2);
 
       eqCtx.save();
       if (barValues[i] > 0.04) {
         const topRgb = sampleSpectrumRgb(barValues[i]);
-        eqCtx.shadowColor = "rgba(" + topRgb.r + ", " + topRgb.g + ", " + topRgb.b + ", 0.26)";
-        eqCtx.shadowBlur = 5;
-        eqCtx.fillStyle = grad;
+        eqCtx.shadowColor = "rgba(" + topRgb.r + ", " + topRgb.g + ", " + topRgb.b + ", 0.28)";
+        eqCtx.shadowBlur = 7;
+        eqCtx.fillStyle = barGrad;
       } else {
-        eqCtx.fillStyle = "rgba(56, 189, 248, 0.14)";
+        eqCtx.fillStyle = "rgba(56, 189, 248, 0.13)";
       }
       drawRoundedRect(eqCtx, x, y, barW, barH, r);
       eqCtx.fill();
       eqCtx.restore();
 
-      // Peak hold cap colored to match its height on the spectrum scale
+      // 3. Subtle peak cap colored to match its height on the spectrum scale
       if (peakValues[i] > 0.06) {
         const peakRgb = sampleSpectrumRgb(peakValues[i]);
         const capY = h - padBottom - peakValues[i] * usableH - 4;
-        eqCtx.fillStyle = "rgba(" + peakRgb.r + ", " + peakRgb.g + ", " + peakRgb.b + ", 0.95)";
-        drawRoundedRect(eqCtx, x, Math.max(padTop, capY), barW, 3, 1.5);
+        eqCtx.fillStyle = "rgba(" + peakRgb.r + ", " + peakRgb.g + ", " + peakRgb.b + ", 0.65)";
+        drawRoundedRect(eqCtx, x, Math.max(padTop, capY), barW, 2.5, 1.25);
         eqCtx.fill();
       }
     }
