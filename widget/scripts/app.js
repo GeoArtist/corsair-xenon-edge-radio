@@ -157,12 +157,14 @@
 
   // ================= POPOVER MENU ALIGNMENT =================
   function positionMenuAtTrigger(trigger, menu) {
-    const rect = trigger.getBoundingClientRect();
-    const maxLeft = Math.max(8, window.innerWidth - 320);
-    const left = Math.max(8, Math.min(rect.left, maxLeft));
-    const top = Math.max(8, rect.top);
-    menu.style.left = Math.round(left) + "px";
-    menu.style.top = Math.round(top) + "px";
+    // Measure the untransformed .picker-wrap container so :hover translate / :active scale never shift alignment
+    const anchorEl = trigger.parentElement || trigger;
+    const rect = anchorEl.getBoundingClientRect();
+    const maxLeft = Math.max(4, window.innerWidth - 350);
+    const left = Math.max(4, Math.min(rect.left, maxLeft));
+    const top = Math.max(4, rect.top);
+    menu.style.left = left + "px";
+    menu.style.top = top + "px";
   }
 
   function closePopover(menu, trigger) {
@@ -322,6 +324,7 @@
     volIconOn.classList.toggle("hidden", mutedVisual);
     volIconOff.classList.toggle("hidden", !mutedVisual);
     muteBtn.classList.toggle("is-muted", mutedVisual);
+    volumeValue.classList.toggle("is-muted", mutedVisual);
 
     [audioCors, audioFallback].forEach(function (el) {
       el.volume = isMuted ? 0 : volumePercent / 100;

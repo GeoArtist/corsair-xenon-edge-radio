@@ -143,8 +143,10 @@ body {
   background: var(--surface-elevated);
   color: var(--text-primary);
   font-size: clamp(17px, 4.2vmin, 23px);
-  font-weight: 800;
-  letter-spacing: 0.06em;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-shadow: none;
+  -webkit-font-smoothing: antialiased;
   cursor: pointer;
   flex-shrink: 0;
   transition:
@@ -158,8 +160,8 @@ body {
 .power-btn:hover {
   background: var(--surface-hover);
   border-color: var(--neon-border-strong);
-  color: var(--neon-bright);
-  box-shadow: 0 0 10px var(--neon-glow);
+  color: #7df7b4;
+  box-shadow: 0 0 8px var(--neon-glow);
 }
 
 .power-btn:active {
@@ -169,15 +171,15 @@ body {
 .power-btn.is-on {
   background: var(--neon-soft);
   border-color: var(--neon-border-strong);
-  color: var(--neon-bright);
-  box-shadow: 0 0 10px var(--neon-glow);
+  color: #6df0a8;
+  box-shadow: none;
 }
 
 .power-btn.is-on:hover {
   background: var(--danger-bg);
   border-color: var(--danger);
   color: #ffd0d5;
-  box-shadow: 0 0 10px rgba(255, 77, 94, 0.24);
+  box-shadow: 0 0 8px rgba(255, 77, 94, 0.2);
 }
 
 /* ================= TOP-LAYER POPOVER MENU ================= */
@@ -190,8 +192,8 @@ body {
   background: #0e151e;
   color: var(--text-primary);
   box-shadow: 0 14px 34px rgba(0, 0, 0, 0.72), 0 0 10px var(--neon-glow);
-  min-width: 310px;
-  max-width: min(460px, calc(100vw - 20px));
+  min-width: 340px;
+  max-width: min(480px, calc(100vw - 20px));
   max-height: calc(100vh - 20px);
   overflow-y: auto;
   inset: auto;
@@ -302,13 +304,16 @@ body {
 }
 
 .menu-item-meta {
-  font-size: clamp(13px, 3vmin, 16px);
+  font-size: clamp(18px, 4.3vmin, 23px);
+  font-weight: 700;
   color: var(--text-secondary);
+  text-shadow: none;
+  -webkit-font-smoothing: antialiased;
   flex-shrink: 0;
 }
 
 .menu-item.active .menu-item-meta {
-  color: var(--neon-bright);
+  color: #6df0a8;
 }
 
 .menu-sep {
@@ -400,7 +405,7 @@ body {
   border-radius: var(--radius-md);
   border: 1px solid transparent;
   background: transparent;
-  color: rgba(68, 218, 144, 0.8);
+  color: #44da90;
   cursor: pointer;
   flex-shrink: 0;
   transition:
@@ -477,13 +482,21 @@ body {
 }
 
 .volume-value {
-  min-width: 68px;
+  min-width: 72px;
   text-align: right;
   font-size: clamp(20px, 5vmin, 26px);
-  font-weight: 800;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
-  color: var(--text-primary);
+  color: #44da90;
   letter-spacing: 0.02em;
+  text-shadow: none;
+  filter: none;
+  -webkit-font-smoothing: antialiased;
+  transition: color 150ms ease-out;
+}
+
+.volume-value.is-muted {
+  color: var(--danger);
 }
 
 /* ================= FORCED COLORS FALLBACK ================= */
