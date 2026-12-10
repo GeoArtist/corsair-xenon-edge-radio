@@ -11,13 +11,12 @@
     streams: []
   };
 
-  // Spectrum color stops (low -> high): light blue -> green -> yellow -> orange -> red -> purple
+  // Spectrum color stops (low -> high): green -> yellow -> orange -> red -> purple
   const EQ_STOPS = [
-    { pos: 0.00, r: 56,  g: 189, b: 248 }, // #38bdf8 Light Blue
-    { pos: 0.22, r: 34,  g: 255, b: 136 }, // #22ff88 Green
-    { pos: 0.44, r: 250, g: 204, b: 21  }, // #facc15 Yellow
-    { pos: 0.64, r: 251, g: 146, b: 60  }, // #fb923c Orange
-    { pos: 0.82, r: 239, g: 68,  b: 68  }, // #ef4444 Red
+    { pos: 0.00, r: 34,  g: 232, b: 130 }, // #22e882 Green
+    { pos: 0.28, r: 245, g: 198, b: 36  }, // #f5c624 Yellow
+    { pos: 0.54, r: 248, g: 140, b: 56  }, // #f88c38 Orange
+    { pos: 0.78, r: 235, g: 68,  b: 74  }, // #eb444a Red
     { pos: 1.00, r: 168, g: 85,  b: 247 }  // #a855f7 Purple
   ];
 
@@ -31,7 +30,8 @@
           name: String(s.name),
           meta: s.meta ? String(s.meta) : "LIVE",
           logo: s.logo ? String(s.logo) : "resources/logo-off.svg",
-          streams: s.streams.map(String)
+          streams: s.streams.map(String),
+          nowPlaying: s.nowPlaying && typeof s.nowPlaying === "object" ? s.nowPlaying : { type: "icy" }
         };
       });
     return [OFF_STATION].concat(normalized);
@@ -48,6 +48,10 @@
   const activeLogoImg = document.getElementById("activeLogoImg");
   const stationMenu = document.getElementById("stationMenu");
   const stationMenuList = document.getElementById("stationMenuList");
+
+  const nowPlayingEl = document.getElementById("nowPlaying");
+  const nowPlayingTitle = document.getElementById("nowPlayingTitle");
+  const nowPlayingArtist = document.getElementById("nowPlayingArtist");
 
   const powerBtn = document.getElementById("powerBtn");
   const powerLabel = document.getElementById("powerLabel");
@@ -74,6 +78,9 @@
   let needsUserTap = false;
   let isPlayingAudio = false;
   let corsEnabledForCurrent = true;
+  let nowPlayingTimer = null;
+  let nowPlayingAbort = null;
+  let nowPlayingToken = 0;
 
   // Plugin volume state
   let volumePercent = 70;
@@ -142,6 +149,164 @@
     }
     const last = EQ_STOPS[EQ_STOPS.length - 1];
     return { r: last.r, g: last.g, b: last.b };
+  }
+
+  // ================= NOW PLAYING METADATA =================
+  const AD_PLACEHOLDER_RE = /^(reklama|reklamy|stop_ad_break|ad_break|advert|commercial|wiadomo[sś]ci|fakty|serwis|eska|rmf\s*fm|radio\s*zet)$/i;
+
+  function formatDisplayText(raw) {
+    const s = String(raw || "").replace(/\s+/g, " ").trim();
+    if (!s) return "";
+    // Convert ALL-CAPS station RDS strings (e.g. "ALL OF MY LOVE") to clean Title Case
+    const letters = s.replace(/[^a-zA-ZąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/g, "");
+    if (letters.length >= 4 && letters === letters.toUpperCase()) {
+      return s.toLowerCase().replace(/(^|[\s/(\-])([a-zA-Ząćęłńóśźż])/g, function (m, sep, ch) {
+        return sep + ch.toUpperCase();
+      });
+    }
+    return s;
+  }
+
+  function renderNowPlaying(title, artist) {
+    const cleanTitle = formatDisplayText(title);
+    const cleanArtist = formatDisplayText(artist);
+
+    if (!cleanTitle || AD_PLACEHOLDER_RE.test(cleanTitle)) {
+      nowPlayingTitle.textContent = "";
+      nowPlayingArtist.textContent = "";
+      nowPlayingEl.classList.add("hidden");
+      return;
+    }
+
+    nowPlayingTitle.textContent = cleanTitle;
+    if (cleanArtist && !AD_PLACEHOLDER_RE.test(cleanArtist)) {
+      nowPlayingArtist.textContent = cleanArtist;
+      nowPlayingArtist.classList.remove("hidden");
+    } else {
+      nowPlayingArtist.textContent = "";
+      nowPlayingArtist.classList.add("hidden");
+    }
+    nowPlayingEl.classList.remove("hidden");
+  }
+
+  function stopNowPlayingPolling() {
+    nowPlayingToken += 1;
+    if (nowPlayingTimer !== null) {
+      clearInterval(nowPlayingTimer);
+      nowPlayingTimer = null;
+    }
+    if (nowPlayingAbort) {
+      try { nowPlayingAbort.abort(); } catch (_) {}
+      nowPlayingAbort = null;
+    }
+    renderNowPlaying("", "");
+  }
+
+  async function fetchIcyMetadata(streamUrl, signal) {
+    const resp = await fetch(streamUrl, {
+      method: "GET",
+      headers: { "Icy-MetaData": "1" },
+      cache: "no-store",
+      signal: signal
+    });
+    if (!resp.ok || !resp.body || !resp.body.getReader) return null;
+
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder("utf-8", { fatal: false });
+    let collected = "";
+    let totalBytes = 0;
+
+    try {
+      while (totalBytes < 65536) {
+        const chunk = await reader.read();
+        if (chunk.done || !chunk.value) break;
+        totalBytes += chunk.value.byteLength;
+        collected += decoder.decode(chunk.value, { stream: true });
+
+        const match = collected.match(/StreamTitle='([^']*)'/);
+        if (match) {
+          const rawTitle = match[1].trim();
+          if (!rawTitle || AD_PLACEHOLDER_RE.test(rawTitle)) {
+            return { title: "", artist: "" };
+          }
+          const sepIdx = rawTitle.indexOf(" - ");
+          if (sepIdx > 0) {
+            return {
+              artist: rawTitle.slice(0, sepIdx).trim(),
+              title: rawTitle.slice(sepIdx + 3).trim()
+            };
+          }
+          return { title: rawTitle, artist: "" };
+        }
+      }
+    } finally {
+      try { await reader.cancel(); } catch (_) {}
+    }
+    return null;
+  }
+
+  async function pollNowPlayingOnce(station, token) {
+    if (!station || station.id === "off" || token !== nowPlayingToken) return;
+    const cfg = station.nowPlaying || { type: "icy" };
+
+    if (nowPlayingAbort) {
+      try { nowPlayingAbort.abort(); } catch (_) {}
+    }
+    const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    nowPlayingAbort = ctrl;
+    const timeoutId = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (_) {} }, 5000) : null;
+
+    try {
+      let track = null;
+
+      if (cfg.type === "rmfon" && cfg.url) {
+        const resp = await fetch(cfg.url, { cache: "no-store", signal: ctrl ? ctrl.signal : undefined });
+        if (resp.ok) {
+          const list = await resp.json();
+          if (Array.isArray(list)) {
+            const current = list.find(function (item) { return item && item.order === 0; });
+            if (current) {
+              track = { title: current.title || "", artist: current.author || "" };
+            }
+          }
+        }
+      } else if (cfg.type === "eurozet" && cfg.url) {
+        const resp = await fetch(cfg.url, { cache: "no-store", signal: ctrl ? ctrl.signal : undefined });
+        if (resp.ok) {
+          const text = (await resp.text()).trim();
+          const cleaned = text.replace(/^[a-zA-Z_$][\w$]*\s*\(/, "").replace(/\)\s*;?\s*$/, "");
+          const data = JSON.parse(cleaned);
+          if (data && data.now) {
+            track = { title: data.now.title || "", artist: data.now.artist || "" };
+          }
+        }
+      } else if (cfg.type === "icy") {
+        const streamUrl = station.streams[currentStreamIndex] || station.streams[0];
+        if (streamUrl) {
+          track = await fetchIcyMetadata(streamUrl, ctrl ? ctrl.signal : undefined);
+        }
+      }
+
+      if (token !== nowPlayingToken) return;
+      if (track) {
+        renderNowPlaying(track.title, track.artist);
+      }
+    } catch (_) {
+      // Metadata lookup is best-effort; never interrupt audio playback
+    } finally {
+      if (timeoutId !== null) clearTimeout(timeoutId);
+      if (nowPlayingAbort === ctrl) nowPlayingAbort = null;
+    }
+  }
+
+  function startNowPlayingPolling(station) {
+    stopNowPlayingPolling();
+    if (!station || station.id === "off") return;
+    const token = nowPlayingToken;
+    pollNowPlayingOnce(station, token);
+    nowPlayingTimer = setInterval(function () {
+      pollNowPlayingOnce(station, token);
+    }, 15000);
   }
 
   // ================= ERROR DISPLAY (ERROR-ONLY) =================
@@ -422,22 +587,20 @@
     const gap = Math.max(4, Math.floor(usableW * 0.012));
     const barW = Math.max(4, (usableW - gap * (barCount - 1)) / barCount);
 
-    // Full-spectrum vertical gradient with softer opacity: light blue -> green -> yellow -> orange -> red -> purple
+    // Full-spectrum vertical gradient starting from green: green -> yellow -> orange -> red -> purple
     const barGrad = eqCtx.createLinearGradient(0, h - padBottom, 0, padTop);
-    barGrad.addColorStop(0.00, "rgba(56, 189, 248, 0.76)");
-    barGrad.addColorStop(0.22, "rgba(34, 232, 130, 0.76)");
-    barGrad.addColorStop(0.44, "rgba(245, 198, 36, 0.76)");
-    barGrad.addColorStop(0.64, "rgba(248, 140, 56, 0.76)");
-    barGrad.addColorStop(0.82, "rgba(235, 68, 74, 0.78)");
+    barGrad.addColorStop(0.00, "rgba(34, 232, 130, 0.76)");
+    barGrad.addColorStop(0.28, "rgba(245, 198, 36, 0.76)");
+    barGrad.addColorStop(0.54, "rgba(248, 140, 56, 0.76)");
+    barGrad.addColorStop(0.78, "rgba(235, 68, 74, 0.78)");
     barGrad.addColorStop(1.00, "rgba(168, 85, 247, 0.80)");
 
     // Translucent trailing ghost shadow gradient ("afterimage" behind falling bars)
     const trailGrad = eqCtx.createLinearGradient(0, h - padBottom, 0, padTop);
-    trailGrad.addColorStop(0.00, "rgba(56, 189, 248, 0.22)");
-    trailGrad.addColorStop(0.22, "rgba(34, 232, 130, 0.22)");
-    trailGrad.addColorStop(0.44, "rgba(245, 198, 36, 0.22)");
-    trailGrad.addColorStop(0.64, "rgba(248, 140, 56, 0.23)");
-    trailGrad.addColorStop(0.82, "rgba(235, 68, 74, 0.24)");
+    trailGrad.addColorStop(0.00, "rgba(34, 232, 130, 0.22)");
+    trailGrad.addColorStop(0.28, "rgba(245, 198, 36, 0.22)");
+    trailGrad.addColorStop(0.54, "rgba(248, 140, 56, 0.23)");
+    trailGrad.addColorStop(0.78, "rgba(235, 68, 74, 0.24)");
     trailGrad.addColorStop(1.00, "rgba(168, 85, 247, 0.25)");
 
     const t = (now || 0) * 0.001;
@@ -519,7 +682,7 @@
         eqCtx.shadowBlur = 7;
         eqCtx.fillStyle = barGrad;
       } else {
-        eqCtx.fillStyle = "rgba(56, 189, 248, 0.13)";
+        eqCtx.fillStyle = "rgba(34, 232, 130, 0.14)";
       }
       drawRoundedRect(eqCtx, x, y, barW, barH, r);
       eqCtx.fill();
@@ -575,6 +738,7 @@
     activeStationId = "off";
 
     stopAllAudioElements();
+    stopNowPlayingPolling();
 
     clearError();
     renderStationUI();
@@ -656,6 +820,7 @@
     lastPlayedStationId = station.id;
     needsUserTap = false;
     isPlayingAudio = false;
+    stopNowPlayingPolling();
     clearError();
     saveState();
     renderStationUI();
@@ -675,6 +840,7 @@
       needsUserTap = false;
       clearError();
       renderStationUI();
+      startNowPlayingPolling(findStationById(activeStationId));
     });
 
     el.addEventListener("pause", function () {
@@ -743,6 +909,11 @@
     isMuted = false;
     applyVolumeUI();
     renderStationUI();
+    if (isPlayingAudio) {
+      renderNowPlaying("Blinding Lights", "The Weeknd");
+    } else {
+      renderNowPlaying("", "");
+    }
 
     // Seed realistic spectrum & trailing ghost shadow bars for static preview captures
     const count = clamp(Math.floor(eqStage.clientWidth / 24), 16, 40);

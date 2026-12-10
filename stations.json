@@ -9,7 +9,10 @@
         "https://ic1.smcdn.pl/2110-1.mp3",
         "https://ic2.smcdn.pl/2110-1.mp3",
         "https://waw.ic.smcdn.pl/2110-1.mp3"
-      ]
+      ],
+      "nowPlaying": {
+        "type": "icy"
+      }
     },
     {
       "id": "rmf-fm",
@@ -20,7 +23,11 @@
         "https://rs6-krk2.rmfstream.pl/rmf_fm",
         "https://rs201-krk-cyfronet.rmfstream.pl/rmf_fm",
         "https://rs202-krk-cyfronet.rmfstream.pl/rmf_fm"
-      ]
+      ],
+      "nowPlaying": {
+        "type": "rmfon",
+        "url": "https://www.rmfon.pl/stacje/playlista_5.json.txt"
+      }
     },
     {
       "id": "radio-zet",
@@ -31,7 +38,11 @@
         "https://playerservices.streamtheworld.com/api/livestream-redirect/RADIO_ZET.mp3",
         "https://zt01.cdn.eurozet.pl/zet-net.mp3",
         "https://zt02.cdn.eurozet.pl/zet-net.mp3"
-      ]
+      ],
+      "nowPlaying": {
+        "type": "eurozet",
+        "url": "https://rds.eurozet.pl/reader/var/radiozet.json"
+      }
     }
   ]
 }

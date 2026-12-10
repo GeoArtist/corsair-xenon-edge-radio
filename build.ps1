@@ -40,7 +40,7 @@ $stationsJson = ConvertTo-Json -InputObject @($config.stations) -Depth 6
 $jsContent = "// Auto-generated from stations.json by build.ps1. Edit stations.json instead.`nwindow.RADIO_STATIONS = $stationsJson;`n"
 [System.IO.File]::WriteAllText($generatedConfigFile, $jsContent, $utf8NoBom)
 
-# 3. Sync URL domain permissions in widget/manifest.json
+# 3. Sync URL domain permissions in widget/manifest.json (streams + nowPlaying metadata endpoints)
 $domains = New-Object System.Collections.Generic.List[string]
 foreach ($st in $config.stations) {
     foreach ($streamUrl in $st.streams) {
@@ -48,6 +48,13 @@ foreach ($st in $config.stations) {
         $base = Get-BaseDomain -HostName $uri.Host
         if (-not $domains.Contains($base)) {
             $domains.Add($base)
+        }
+    }
+    if ($st.nowPlaying -and $st.nowPlaying.url) {
+        $npUri = [System.Uri]$st.nowPlaying.url
+        $npBase = Get-BaseDomain -HostName $npUri.Host
+        if (-not $domains.Contains($npBase)) {
+            $domains.Add($npBase)
         }
     }
 }
