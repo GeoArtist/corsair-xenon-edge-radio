@@ -35,14 +35,15 @@ Deliver a 100% standalone, zero-runtime-dependency Corsair iCUE Dashboard LCD wi
 | Principle | Status | Verification Evidence |
 |-----------|--------|-----------------------|
 | **I. 100% Standalone Architecture** | PASS | Zero companion apps, zero localhost bridges; audio plays directly via `<audio>` to Windows default device with widget volume control. |
-| **II. Strict iCUE Runtime & Packaging** | PASS | `scripts/package-widget.mjs` validates uppercase `<!DOCTYPE html>` and self-closed `<meta />`/`<link />`; `vite.config.ts` emits classic IIFE `scripts/app.js`; POSIX ZIP entries; `src/theme.ts` reads both `window` and bare lexical iCUE globals. |
+| **II. Strict iCUE Runtime & Packaging** | PASS | `scripts/package-widget.mjs` validates uppercase `<!DOCTYPE html>` and self-closed `<meta />`/`<link />`; `vite.config.ts` emits classic IIFE `scripts/app.js`; POSIX ZIP entries (`scripts/lib/zip.mjs`); `src/theme/index.ts` & `src/theme/parsers.ts` read both `window` and bare lexical iCUE globals. |
 | **III. Single Source of Truth (`stations.json`)** | PASS | `stations.json` drives both generated `scripts/stations-config.js` and auto-synced `manifest.json` URL permissions. |
-| **IV. Strict TypeScript & Quality Gates** | PASS | `tsconfig.json` strict flags enabled; `vp run verify` enforces Oxfmt, Oxlint, `tsc`, Fallow (`0` dead code, `0%` dupes), Vite+ build, and packaging. |
-| **V. Resilient Audio & Live Metadata** | PASS | Dual `<audio>` CORS/non-CORS failover (`src/player.ts`) with 8 s timeout; 5 metadata adapters (`src/metadata.ts`) with `AbortController`, monotonic tokens, 25 s cache, and ad filtering. |
+| **IV. Strict TypeScript & Quality Gates** | PASS | `tsconfig.json` strict flags enabled; `vp run verify` enforces Oxfmt, Oxlint, `tsc`, Vitest (`vp test run`), Fallow (`0` dead code, `0%` dupes), Vite+ build, and packaging. |
+| **V. Resilient Audio & Live Metadata** | PASS | Dual `<audio>` CORS/non-CORS failover (`src/audio/player.ts`) with 8 s timeout; 4 metadata adapters (`zpr`, `rmfon`, `eurozet`, `icy` in `src/metadata/providers.ts`) with `AbortController`, monotonic tokens, 25 s cache (`src/metadata/index.ts`), and ad filtering (`src/metadata/text.ts`). |
 | **VI. Liquid Glass Cohesion & Ergonomics** | PASS | Matches `#000000` / `#22262b` @ `40%` / `#5ddd32` / `#30d158` / `#ff9f2e` / `#ff453a` / `#ffffff`; symmetric white→green `RADIO` & `ON` buttons; borderless active logos; `5px` tile padding; Modern Web Guidance popover & top-layer patterns. |
 | **VII. English-Only Open-Source Hygiene** | PASS | All code, comments, UI copy, specs, and `README.md` are written in English. |
+| **VIII. Modular Architecture, SRP & DRY** | PASS | Slim `src/main.ts` composition root; domain modules under `src/{audio,equalizer,metadata,theme,ui,utils}/`; isolated pure logic covered by 4 Vitest suites (`tests/`); 7 modular native CSS files (`src/styles/`); extracted `scripts/lib/zip.mjs` and `src/demo.ts`. |
 
-**Gate Result**: ALL 7 GATES PASSED — no violations requiring complexity exemptions.
+**Gate Result**: ALL 8 GATES PASSED — no violations requiring complexity exemptions.
 
 ## Project Structure
 

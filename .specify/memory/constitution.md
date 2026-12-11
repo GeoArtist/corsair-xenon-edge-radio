@@ -21,6 +21,7 @@ All application source code under `src/` MUST be written in strict TypeScript (`
 - **Oxfmt** formatting compliance (`vp check`)
 - **Oxlint** lint compliance (`vp check`)
 - **TypeScript** compiler type checking (`tsc --noEmit`)
+- **Unit Tests** verifying isolated pure domain logic (`vp test run`)
 - **Fallow** static analysis: zero unused files, unused exports, unused types, unused dependencies, circular dependencies, or code duplication (`fallow dead-code && fallow dupes --threshold 1`)
 - **Build & Packaging** validation (`vp build` + `scripts/package-widget.mjs`, including strict-XML `<head>` validation)
 
@@ -37,6 +38,13 @@ The widget UI MUST be designed specifically for the Corsair XENEON EDGE 14.5" la
 ### VII. English-Only Open-Source Repository Hygiene
 All repository files—source code, TypeScript types, comments, UI labels, configuration keys, specifications, commit messages, and documentation (`README.md`)—MUST be written in clear, idiomatic English so the widget remains universally maintainable and open-source ready.
 
+### VIII. Modular Architecture, Single Responsibility & DRY (NON-NEGOTIABLE)
+The codebase MUST remain cleanly structured, maintainable, and testable as features evolve:
+- **Modularity & Single Responsibility (SRP)**: Code MUST be partitioned into small, cohesive modules and classes organized by domain responsibility. The application entry point MUST act as a slim composition root that wires controllers and views without embedding domain or rendering logic.
+- **Pure Logic Isolation & Testability**: Deterministic domain logic (parsing, normalization, formatting, state calculations) MUST be isolated from DOM manipulation, browser APIs, and network I/O so it can be verified directly by automated unit tests.
+- **Don't Repeat Yourself (DRY) & Extensible Composition**: Shared logic MUST be extracted into reusable helpers rather than duplicated across modules. Extensible behaviors (such as data adapters or visualization modes) SHOULD favor composable abstractions (e.g., Strategy registries, Facades) over monolithic conditionals.
+- **Separation of Concerns Across Assets & Tooling**: Styles, markup templates, preview/demo helpers, and build/packaging utilities MUST be separated by responsibility rather than accumulated into monolithic files.
+
 ## Technical Stack & Platform Constraints
 
 - **Toolchain**: Vite+ (`vp`), pnpm, Rolldown (IIFE library build), Oxlint, Oxfmt, TypeScript 5.8+, Fallow 3.x, Node.js 22+ (zero-dependency packaging script).
@@ -49,7 +57,7 @@ All repository files—source code, TypeScript types, comments, UI labels, confi
 
 1. **Spec-Driven Changes**: New features or architectural changes MUST follow the Spec Kit workflow (`constitution` → `specify` → `plan` → `tasks` → `implement`).
 2. **Configuration Sync**: Station additions or URL updates MUST be edited in `stations.json` and compiled via `vp run package` (or `.\build.ps1`), never patched directly in `dist/`.
-3. **Mandatory Verification Gate**: Before committing or releasing, `vp run verify` MUST pass 100% (format, lint, typecheck, Fallow dead-code & duplication checks, Vite+ build, and `.icuewidget` ZIP packaging).
+3. **Mandatory Verification Gate**: Before committing or releasing, `vp run verify` MUST pass 100% (format, lint, typecheck, unit tests, Fallow dead-code & duplication checks, Vite+ build, and `.icuewidget` ZIP packaging).
 4. **UI Regression Check**: Any CSS, layout, typography, or Canvas equalizer modification MUST be verified visually via headless Edge screenshots in all three states (`playing`, `menu`, `off`) and updated in `docs/` when user-visible appearance changes.
 
 ## Governance
@@ -59,6 +67,6 @@ This Constitution is the authoritative architectural and engineering baseline fo
 - **MINOR**: Addition of a new principle, platform constraint, or material expansion of quality gates.
 - **PATCH**: Clarifications, wording refinements, or non-semantic formatting fixes.
 
-Every feature specification (`spec.md`) and implementation plan (`plan.md`) MUST include a Constitution Check verifying alignment with Principles I–VII before implementation begins.
+Every feature specification (`spec.md`) and implementation plan (`plan.md`) MUST include a Constitution Check verifying alignment with Principles I–VIII before implementation begins.
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-10 | **Last Amended**: 2026-12-10
+**Version**: 1.1.0 | **Ratified**: 2026-12-10 | **Last Amended**: 2026-12-11

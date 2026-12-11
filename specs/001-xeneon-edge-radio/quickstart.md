@@ -20,13 +20,14 @@ vp install
 vp run verify
 ```
 
-Expected passing stages (6/6):
+Expected passing stages (7/7):
 1. `vp check` — Oxfmt formatting + Oxlint linting (0 warnings, 0 errors)
 2. `tsc --noEmit` — strict TypeScript type check
-3. `fallow dead-code` — 0 unused files, exports, types, dependencies, or cycles
-4. `fallow dupes --threshold 1` — 0% code duplication
-5. `vp build` — compiles `src/main.ts` → `dist/widget/scripts/app.js` (classic IIFE)
-6. `node scripts/package-widget.mjs` — validates strict XML `<head>`, syncs `stations.json`, and creates `dist/xeneon-edge-radio.icuewidget`
+3. `vp test run` — Vitest unit tests for pure parsers, metadata, stations & equalizer physics
+4. `fallow dead-code` — 0 unused files, exports, types, dependencies, or cycles
+5. `fallow dupes --threshold 1` — 0% code duplication
+6. `vp build` — compiles `src/main.ts` → `dist/widget/scripts/app.js` (classic IIFE) and bundles `src/styles/main.css` via Lightning CSS
+7. `node scripts/package-widget.mjs` — validates strict XML `<head>`, syncs `stations.json`, and creates `dist/xeneon-edge-radio.icuewidget`
 
 Shortcut for build + package only:
 
