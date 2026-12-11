@@ -18,7 +18,7 @@
     {
       "id": "rmf-fm",
       "name": "RMF FM",
-      "meta": "MP3 128k",
+      "meta": "95.3 FM",
       "logo": "resources/logo-rmf.svg",
       "streams": [
         "https://rs6-krk2.rmfstream.pl/rmf_fm",
@@ -33,7 +33,7 @@
     {
       "id": "radio-zet",
       "name": "Radio ZET",
-      "meta": "MP3 128k",
+      "meta": "105.7 FM",
       "logo": "resources/logo-zet.svg",
       "streams": [
         "https://playerservices.streamtheworld.com/api/livestream-redirect/RADIO_ZET.mp3",

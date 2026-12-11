@@ -109,7 +109,7 @@ The user wants the widget to blend seamlessly with dark Liquid Glass Corsair iCU
 
 - **FR-001**: The widget MUST operate 100% standalone inside Corsair iCUE without any external daemon, local HTTP server, or companion application.
 - **FR-002**: The widget MUST load its station catalog dynamically from `stations.json` via the build-generated `scripts/stations-config.js` (`window.RADIO_STATIONS`).
-- **FR-003**: Default `stations.json` MUST ship with three verified Polish HTTPS MP3 stations with primary and backup stream URLs: **ESKA Olsztyn** (`89.9 FM`), **RMF FM** (`MP3 128k`), and **Radio ZET** (`MP3 128k`).
+- **FR-003**: Default `stations.json` MUST ship with three verified Polish HTTPS MP3 stations with primary and backup stream URLs: **ESKA Olsztyn** (`89.9 FM`), **RMF FM** (`95.3 FM`), and **Radio ZET** (`105.7 FM`).
 - **FR-004**: The packaging script MUST automatically derive unique base domains from every stream URL and Now Playing URL in `stations.json` and populate `manifest.json` `permissions` alongside `{ "type": "speaker" }`.
 - **FR-005**: The top-left control MUST render as a single unified station trigger: a framed white Liquid Glass `RADIO` button (green on hover) when off, and a borderless station SVG logo when playing.
 - **FR-006**: Clicking the station trigger MUST open a top-layer popover menu (`popover="auto"` with fallback) positioned flush with the top-left corner of the untransformed trigger wrapper (`.picker-wrap`).
@@ -120,7 +120,7 @@ The user wants the widget to blend seamlessly with dark Liquid Glass Corsair iCU
 - **FR-011**: The central canvas MUST render a real-time FFT audio equalizer (`AnalyserNode`, `fftSize = 256`) at native `devicePixelRatio` with responsive bar count (`16–40`), trailing ghost shadows, floating peak caps, and subtle glow.
 - **FR-012**: The equalizer MUST support two styles selectable via iCUE Appearance settings: `Green to Red` (default) and `Liquid Green`.
 - **FR-013**: The top bar MUST display live "Now Playing" song title (accent color, `clamp(23px, 5.8vmin, 31px)`) and artist (white, `clamp(18px, 4.4vmin, 23px)`) centered between the station logo and power button when playing.
-- **FR-014**: Metadata polling MUST support `onlineradiobox` (ESKA Olsztyn), `rmfon` (RMF FM), `eurozet` (Radio ZET JSONP), `eska` (mobile API schedule), and `icy` (Icecast `StreamTitle`) adapters, polling immediately on play and every 15 seconds with an 8-second request timeout.
+- **FR-014**: Metadata polling MUST support `zpr` (official Grupa ZPR Media API for ESKA Olsztyn), `rmfon` (RMF FM), `eurozet` (Radio ZET JSONP), and `icy` (Icecast `StreamTitle`) adapters, polling immediately on play and every 15 seconds with an 8-second request timeout.
 - **FR-015**: Metadata display MUST filter out commercial/news/station-name placeholders, title-case ALL-CAPS strings (including Polish diacritics), cache the latest track per station for 25 seconds for instant station switching, and never interrupt audio on failure.
 - **FR-016**: The bottom volume bar MUST provide a `0–100%` range slider, a mute toggle button, and a crisp percentage readout (no text-shadow blur) that turns green (`#30d158`) when audible and red (`#ff453a`) when muted or at `0%`.
 - **FR-017**: The widget MUST persist `volumePercent` and `lastPlayedStationId` in `localStorage` under key `xeneon_radio_v5_state`.
@@ -129,11 +129,11 @@ The user wants the widget to blend seamlessly with dark Liquid Glass Corsair iCU
 - **FR-020**: Theme synchronization MUST listen to `window.icueEvents` (`onICUEInitialized`, `onDataUpdated`) AND poll every 500 ms reading both `window` and bare top-level lexical bindings so live iCUE property changes always apply.
 - **FR-021**: The widget MUST support URL query demo parameters (`?demo=playing|menu|off&station=<id>&eq=<style>`) for deterministic visual regression captures in headless Edge.
 - **FR-022**: The build pipeline MUST enforce strict XML `<head>` validation on `index.html`, compile TypeScript to an IIFE bundle (`scripts/app.js`), and output a valid `.icuewidget` ZIP archive with POSIX `/` paths.
-- **FR-023**: The entire codebase, configuration, specifications, and documentation MUST pass `vp run verify` (Oxfmt, Oxlint, `tsc --noEmit`, `fallow dead-code`, `fallow dupes --threshold 1`, Vite+ build, and `.icuewidget` packaging).
+- **FR-023**: The entire codebase, configuration, specifications, and documentation MUST pass `vp run verify` (Oxfmt, Oxlint, `tsc --noEmit`, `vp test run`, `fallow dead-code`, `fallow dupes --threshold 1`, Vite+ build, and `.icuewidget` packaging).
 
 ### Key Entities
 
-- **Station**: A playable radio channel identified by unique `id`, display `name`, short `meta` label (e.g., `89.9 FM`, `MP3 128k`), relative `logo` asset path, ordered list of HTTPS `streams`, and a `nowPlaying` metadata adapter configuration.
+- **Station**: A playable radio channel identified by unique `id`, display `name`, short `meta` label (e.g., `89.9 FM`, `95.3 FM`, `105.7 FM`), relative `logo` asset path, ordered list of HTTPS `streams`, and a `nowPlaying` metadata adapter configuration.
 - **NowPlayingTrack**: The currently broadcast song consisting of formatted `title` and optional `artist`, cached temporarily per station ID with a `fetchedAt` timestamp.
 - **PersistedState**: Client-side user preferences stored in `localStorage`, containing `volumePercent` (`0–100`) and `lastPlayedStationId`.
 - **ThemePalette**: Active runtime appearance state synchronized from Corsair iCUE properties (`equalizerStyle`, `accentRgb`, `greenRgb`, plus CSS custom properties `--bg-base`, `--card-bg`, `--card-surface`, `--accent`, and `body.liquid-glass`).

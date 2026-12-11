@@ -11,7 +11,7 @@ Loaded from `stations.json` → `window.RADIO_STATIONS` (`scripts/stations-confi
 |-------|------|----------|-------------|
 | `id` | `string` | Yes | Unique station slug (e.g., `"eska-olsztyn"`). Must not be `"off"`. |
 | `name` | `string` | Yes | Human-readable station display name (e.g., `"ESKA Olsztyn"`). |
-| `meta` | `string` | No | Short secondary badge shown in popover (e.g., `"89.9 FM"`, `"MP3 128k"`). Defaults to `"LIVE"`. |
+| `meta` | `string` | No | Short secondary badge shown in popover (e.g., `"89.9 FM"`, `"95.3 FM"`, `"105.7 FM"`). Defaults to `"LIVE"`. |
 | `logo` | `string` | No | Relative path to SVG/PNG station badge (`216×56` recommended). Defaults to `"resources/logo-off.svg"`. |
 | `streams` | `string[]` | Yes | Ordered non-empty list of HTTPS stream URLs (index 0 = primary, 1..n = backups). |
 | `nowPlaying` | `NowPlayingConfig` | No | Metadata source descriptor. Defaults to `{ type: "icy" }`. |
@@ -25,9 +25,8 @@ Produced by `buildStationList()` in `src/stations.ts`, prepended with internal s
 ### `NowPlayingConfig`
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `type` | `'onlineradiobox' \| 'rmfon' \| 'eurozet' \| 'eska' \| 'icy'` | Yes | Metadata parser strategy. |
+| `type` | `'zpr' \| 'rmfon' \| 'eurozet' \| 'icy'` | Yes | Metadata parser strategy. |
 | `url` | `string` | Conditional | Primary metadata endpoint URL (required for all types except `'icy'`). |
-| `fallbackUrl` | `string` | No | Optional backup metadata URL (used by `'eska'` adapter). |
 
 ### `NowPlayingTrack` & `CachedTrack`
 | Field | Type | Description |
@@ -51,7 +50,7 @@ Produced by `buildStationList()` in `src/stations.ts`, prepended with internal s
 
 ## 2. State Machines & Lifecycle Transitions
 
-### Playback Lifecycle (`src/player.ts`)
+### Playback Lifecycle (`src/audio/player.ts`)
 ```text
 IDLE (activeStationId = 'off')
   ├── User taps ON / selects station ──► CONNECTING (streamIndex=0, useCors=true, 8s timer)
@@ -64,7 +63,7 @@ IDLE (activeStationId = 'off')
   └── User taps OFF / 'Turn off radio' ──► IDLE (all <audio> paused, src removed, load() called)
 ```
 
-### Metadata Polling Lifecycle (`src/metadata.ts`)
+### Metadata Polling Lifecycle (`src/metadata/index.ts`)
 ```text
 STOPPED
   └── start(station)

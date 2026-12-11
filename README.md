@@ -78,7 +78,7 @@ Edit `stations.json` at the repository root:
     {
       "id": "my-station",
       "name": "My Radio Station",
-      "meta": "MP3 128k",
+      "meta": "95.3 FM",
       "logo": "resources/logo-off.svg",
       "streams": [
         "https://primary.example.com/live.mp3",

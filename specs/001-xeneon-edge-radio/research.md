@@ -10,8 +10,8 @@
   - Direct HTTPS MP3 streams play natively inside QtWebEngine/Chromium without codec licensing issues and support CORS headers (`Access-Control-Allow-Origin`) required by Web Audio `AnalyserNode`.
 - **Verified Station Endpoints**:
   - **ESKA Olsztyn (89.9 FM)**: `https://ic1.smcdn.pl/2110-1.mp3`, `ic2.smcdn.pl/2110-1.mp3`, `waw.ic.smcdn.pl/2110-1.mp3` (confirmed `2110-1.mp3` = Olsztyn `89.9 FM`, `128 kbps`, `48 kHz`; `2050-1.mp3` was rejected as wrong regional feed).
-  - **RMF FM**: `https://rs6-krk2.rmfstream.pl/rmf_fm`, `rs201-krk-cyfronet.rmfstream.pl/rmf_fm`, `rs202-krk-cyfronet.rmfstream.pl/rmf_fm`.
-  - **Radio ZET**: `https://playerservices.streamtheworld.com/api/livestream-redirect/RADIO_ZET.mp3`, `zt01.cdn.eurozet.pl/zet-net.mp3`, `zt02.cdn.eurozet.pl/zet-net.mp3`.
+  - **RMF FM (95.3 FM)**: `https://rs6-krk2.rmfstream.pl/rmf_fm`, `rs201-krk-cyfronet.rmfstream.pl/rmf_fm`, `rs202-krk-cyfronet.rmfstream.pl/rmf_fm`.
+  - **Radio ZET (105.7 FM)**: `https://playerservices.streamtheworld.com/api/livestream-redirect/RADIO_ZET.mp3`, `zt01.cdn.eurozet.pl/zet-net.mp3`, `zt02.cdn.eurozet.pl/zet-net.mp3`.
 
 ## 2. Live "Now Playing" Metadata Sources
 
